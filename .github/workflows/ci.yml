@@ -22,3 +22,38 @@ jobs:
         run: pnpm test
       - name: Build (api, web)
         run: pnpm build
+
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy API (Render)
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::warning::Thiếu RENDER_DEPLOY_HOOK, bỏ qua deploy API"
+            exit 0
+          fi
+          curl -fsS -o /dev/null -X POST "$RENDER_DEPLOY_HOOK"
+      # Chạy ở gốc repo: Root Directory (apps/web) và biến VITE_* lấy từ project trên Vercel
+      - name: Deploy web (Vercel)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::Thiếu VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID, bỏ qua deploy web"
+            exit 0
+          fi
+          npx --yes vercel@69.7.0 deploy --prod --yes --token="$VERCEL_TOKEN"
