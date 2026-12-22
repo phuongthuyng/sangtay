@@ -1,0 +1,53 @@
+# Render Blueprint — API (Express + Socket.IO) chạy bằng Docker.
+# Render → New → Blueprint → chọn repo này. Điền các biến "sync: false" trong dashboard (không commit secret).
+services:
+  - type: web
+    name: sangtay-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SEED_ON_EMPTY         # tự nạp dữ liệu mẫu khi database còn trống
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL          # Neon: chuỗi kết nối pooled (…-pooler…/neondb?sslmode=require)
+        sync: false
+      - key: PUBLIC_API_URL        # https://sangtay-api.onrender.com
+        sync: false
+      - key: WEB_URL               # https://sangtay.vercel.app
+        sync: false
+      - key: CORS_ORIGINS          # https://sangtay.vercel.app,https://*.vercel.app
+        sync: false
+      - key: CLOUDINARY_URL        # cloudinary://<key>:<secret>@<cloud_name>
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM             # Sang Tay <no-reply@ten-mien-cua-ban> (hoặc onboarding@resend.dev khi thử)
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: GOOGLE_CLIENT_IDS     # web client id (+ android/ios nếu có), cách nhau dấu phẩy
+        sync: false
+      - key: VNPAY_TMN_CODE
+        sync: false
+      - key: VNPAY_HASH_SECRET
+        sync: false
+      - key: VIETQR_BANK_ID        # mã/BIN ngân hàng, ví dụ MB, VCB, 970422
+        sync: false
+      - key: VIETQR_ACCOUNT_NO
+        sync: false
+      - key: VIETQR_ACCOUNT_NAME
+        sync: false
+      - key: BANK_WEBHOOK_KEY      # API key đặt trong SePay/Casso webhook
+        sync: false
+      - key: GOONG_API_KEY
+        sync: false
+      - key: EXPO_ACCESS_TOKEN     # tuỳ chọn, khi bật "enhanced push security"
+        sync: false

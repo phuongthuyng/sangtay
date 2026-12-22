@@ -1,0 +1,158 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
+} from 'drizzle-orm/pg-core';
+
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  /** null với tài khoản tạo bằng Google */
+  phone: text('phone').unique(),
+  email: text('email').unique(),
+  /** null khi chỉ đăng nhập bằng Google */
+  passwordHash: text('password_hash'),
+  googleId: text('google_id').unique(),
+  avatarUrl: text('avatar_url'),
+  bio: text('bio'),
+  province: text('province'),
+  district: text('district'),
+  verified: boolean('verified').notNull().default(false),
+  /** Số dư ví Sang Tay (VNĐ) — bản demo */
+  walletBalance: bigint('wallet_balance', { mode: 'number' }).notNull().default(0),
+  createdAt: createdAt(),
+  lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const listings = pgTable('listings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  slug: text('slug').notNull(),
+  description: text('description').notNull(),
+  /** Văn bản không dấu, chữ thường — phục vụ tìm kiếm "iphone 14 pro" khớp "iPhone 14 Pro" và "dien thoai" khớp "điện thoại" */
+  searchText: text('search_text').notNull(),
+  price: bigint('price', { mode: 'number' }).notNull(),
+  negotiable: boolean('negotiable').notNull().default(false),
+  category: text('category').notNull(),
+  condition: text('condition').notNull(),
+  province: text('province').notNull(),
+  district: text('district').notNull(),
+  /** Toạ độ gần đúng của tin đăng (Goong geocode / GPS / tâm quận) */
+  lat: doublePrecision('lat'),
+  lng: doublePrecision('lng'),
+  status: text('status', { enum: ['active', 'sold', 'hidden', 'expired'] }).notNull().default('active'),
+  isPriority: boolean('is_priority').notNull().default(false),
+  allowShipping: boolean('allow_shipping').notNull().default(false),
+  attributes: jsonb('attributes').$type<Record<string, string>>().notNull().default({}),
+  views: integer('views').notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull().default(sql`now() + interval '60 days'`),
+}, (t) => [
+  index('listings_status_created_idx').on(t.status, t.createdAt),
+  index('listings_category_idx').on(t.category),
+  index('listings_seller_idx').on(t.sellerId),
+  index('listings_price_idx').on(t.price),
+  index('listings_geo_idx').on(t.lat, t.lng),
+]);
+
+export const listingImages = pgTable('listing_images', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  position: smallint('position').notNull().default(0),
+}, (t) => [index('listing_images_listing_idx').on(t.listingId, t.position)]);
+
+export const favorites = pgTable('favorites', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.userId, t.listingId] })]);
+
+export const conversations = pgTable('conversations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  buyerId: uuid('buyer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('conversations_listing_buyer_uq').on(t.listingId, t.buyerId),
+  index('conversations_buyer_idx').on(t.buyerId),
+  index('conversations_seller_idx').on(t.sellerId),
+]);
+
+export const messages = pgTable('messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+  senderId: uuid('sender_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  createdAt: createdAt(),
+  readAt: timestamp('read_at', { withTimezone: true }),
+}, (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)]);
+
+export const orders = pgTable('orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'restrict' }),
+  buyerId: uuid('buyer_id').notNull().references(() => users.id),
+  sellerId: uuid('seller_id').notNull().references(() => users.id),
+  status: text('status', { enum: ['pending_payment', 'paid', 'shipping', 'completed', 'cancelled'] }).notNull(),
+  paymentMethod: text('payment_method', { enum: ['wallet', 'vnpay', 'bank', 'cod'] }).notNull(),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  shippingFee: bigint('shipping_fee', { mode: 'number' }).notNull(),
+  serviceFee: bigint('service_fee', { mode: 'number' }).notNull(),
+  total: bigint('total', { mode: 'number' }).notNull(),
+  shippingName: text('shipping_name').notNull(),
+  shippingPhone: text('shipping_phone').notNull(),
+  shippingAddress: text('shipping_address').notNull(),
+  note: text('note'),
+  paidAt: timestamp('paid_at', { withTimezone: true }),
+  /** Mã giao dịch VNPay / mã tham chiếu ngân hàng */
+  paymentRef: text('payment_ref'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('orders_buyer_idx').on(t.buyerId), index('orders_seller_idx').on(t.sellerId)]);
+
+export const reviews = pgTable('reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }).unique(),
+  reviewerId: uuid('reviewer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  listingTitle: text('listing_title'),
+  rating: smallint('rating').notNull(),
+  comment: text('comment'),
+  createdAt: createdAt(),
+}, (t) => [index('reviews_seller_idx').on(t.sellerId)]);
+
+/** Expo push token của từng thiết bị đăng nhập */
+export const pushTokens = pgTable('push_tokens', {
+  token: text('token').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  platform: text('platform').notNull().default('android'),
+  createdAt: createdAt(),
+}, (t) => [index('push_tokens_user_idx').on(t.userId)]);
+
+/** Yêu cầu đặt lại mật khẩu — chỉ lưu hash của token gửi qua email */
+export const passwordResets = pgTable('password_resets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** Nhật ký callback thanh toán (VNPay IPN, webhook chuyển khoản) để đối soát */
+export const paymentEvents = pgTable('payment_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+  provider: text('provider', { enum: ['vnpay', 'bank'] }).notNull(),
+  ref: text('ref'),
+  amount: bigint('amount', { mode: 'number' }),
+  status: text('status').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('payment_events_order_idx').on(t.orderId), uniqueIndex('payment_events_provider_ref_uq').on(t.provider, t.ref)]);

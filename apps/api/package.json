@@ -1,0 +1,51 @@
+{
+  "name": "@sangtay/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "start:seed": "node --env-file-if-exists=.env dist/seed.js",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=.env src/seed/seed.ts",
+    "seed:images": "tsx src/seed/generate-images.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@sangtay/shared": "workspace:*",
+    "@sentry/node": "^11.26.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "google-auth-library": "^11.4.0",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cors": "*",
+    "@types/express": "^5",
+    "@types/jsonwebtoken": "*",
+    "@types/multer": "*",
+    "@types/node": "^22",
+    "@types/pg": "*",
+    "@types/supertest": "*",
+    "drizzle-kit": "^0.31.11",
+    "lucide-static": "^1.89.0",
+    "supertest": "^7.3.2",
+    "tsup": "^8",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

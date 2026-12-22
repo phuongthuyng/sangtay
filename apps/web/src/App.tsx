@@ -1,0 +1,82 @@
+import { lazy, Suspense } from 'react';
+import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+import { Footer } from '@/components/Footer';
+import { Header } from '@/components/Header';
+import { MobileNav } from '@/components/MobileNav';
+import { RequireAuth } from '@/components/nav';
+import { Spinner } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { useRealtime } from '@/lib/socket';
+import Home from '@/pages/Home';
+import { About, Help, NotFound, Privacy, Rules, Safety } from '@/pages/Static';
+
+const Search = lazy(() => import('@/pages/Search'));
+const ListingDetail = lazy(() => import('@/pages/ListingDetail'));
+const PostListing = lazy(() => import('@/pages/PostListing'));
+const Auth = lazy(() => import('@/pages/Auth'));
+const Chat = lazy(() => import('@/pages/Chat'));
+const MyListings = lazy(() => import('@/pages/MyListings'));
+const Checkout = lazy(() => import('@/pages/Checkout'));
+const OrderSuccess = lazy(() => import('@/pages/OrderSuccess'));
+const Orders = lazy(() => import('@/pages/Orders'));
+const Saved = lazy(() => import('@/pages/Saved'));
+const SellerProfile = lazy(() => import('@/pages/SellerProfile'));
+const Account = lazy(() => import('@/pages/Account'));
+const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
+const ForgotPassword = lazy(() => import('@/pages/PasswordReset').then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import('@/pages/PasswordReset').then((m) => ({ default: m.ResetPassword })));
+
+function Layout() {
+  const { token } = useAuth();
+  useRealtime(token);
+  const loc = useLocation();
+  const bare = loc.pathname.startsWith('/dang-nhap') || loc.pathname.startsWith('/dang-ky') || loc.pathname.startsWith('/chat');
+  return (
+    <div className="flex min-h-screen flex-col pb-16 md:pb-0">
+      <Header />
+      <main className="flex-1">
+        <Suspense fallback={<div className="flex justify-center py-24"><Spinner /></div>}>
+          <Outlet />
+        </Suspense>
+      </main>
+      {!bare && <Footer />}
+      <MobileNav />
+      <ScrollRestoration />
+    </div>
+  );
+}
+
+const authed = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
+
+export const router = createBrowserRouter([
+  {
+    element: <Layout />,
+    children: [
+      { path: '/', element: <Home /> },
+      { path: '/tim-kiem', element: <Search /> },
+      { path: '/tin/:slugId', element: <ListingDetail /> },
+      { path: '/nguoi-ban/:id', element: <SellerProfile /> },
+      { path: '/dang-nhap', element: <Auth mode="login" /> },
+      { path: '/dang-ky', element: <Auth mode="register" /> },
+      { path: '/dang-tin', element: authed(<PostListing />) },
+      { path: '/dang-tin/:id', element: authed(<PostListing />) },
+      { path: '/chat', element: authed(<Chat />) },
+      { path: '/chat/:id', element: authed(<Chat />) },
+      { path: '/quan-ly-tin', element: authed(<MyListings />) },
+      { path: '/thanh-toan/:listingId', element: authed(<Checkout />) },
+      { path: '/dat-hang-thanh-cong/:id', element: authed(<OrderSuccess />) },
+      { path: '/don-hang', element: authed(<Orders />) },
+      { path: '/don-hang/:id', element: authed(<OrderDetail />) },
+      { path: '/quen-mat-khau', element: <ForgotPassword /> },
+      { path: '/dat-lai-mat-khau', element: <ResetPassword /> },
+      { path: '/tin-da-luu', element: authed(<Saved />) },
+      { path: '/tai-khoan', element: authed(<Account />) },
+      { path: '/an-toan', element: <Safety /> },
+      { path: '/tro-giup', element: <Help /> },
+      { path: '/gioi-thieu', element: <About /> },
+      { path: '/quy-che', element: <Rules /> },
+      { path: '/bao-mat', element: <Privacy /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+]);

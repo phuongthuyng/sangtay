@@ -1,0 +1,69 @@
+import { maskPhone, type ListingCard, type PublicUser } from '@sangtay/shared';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { db, schema } from '../db';
+import { notFound } from './http';
+
+const { listings: L, users: U } = schema;
+export const iso = (d: Date | string) => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
+
+/** Khoảng cách Haversine (km) từ vị trí người xem tới tin đăng, tính ngay trong SQL */
+export const distanceSql = (pos: { lat: number; lng: number }) =>
+  sql<number | null>`(6371 * 2 * asin(sqrt(power(sin(radians(${L.lat} - ${pos.lat}) / 2), 2) + cos(radians(${pos.lat})) * cos(radians(${L.lat})) * power(sin(radians(${L.lng} - ${pos.lng}) / 2), 2))))`;
+
+export const cardColumns = (viewerId?: string, pos?: { lat: number; lng: number }) => ({
+  id: L.id, slug: L.slug, title: L.title, price: L.price, negotiable: L.negotiable, category: L.category,
+  condition: L.condition, province: L.province, district: L.district, status: L.status, isPriority: L.isPriority,
+  allowShipping: L.allowShipping, createdAt: L.createdAt, views: L.views, sellerName: U.name,
+  image: sql<string | null>`(select li.url from listing_images li where li.listing_id = ${L.id} order by li.position limit 1)`,
+  imageCount: sql<number>`(select count(*)::int from listing_images li where li.listing_id = ${L.id})`,
+  isFavorite: viewerId
+    ? sql<boolean>`exists(select 1 from favorites f where f.listing_id = ${L.id} and f.user_id = ${viewerId})`
+    : sql<boolean>`false`,
+  distanceKm: pos ? distanceSql(pos) : sql<number | null>`null::float`,
+});
+
+type CardRow = Awaited<ReturnType<typeof selectCards>>[number];
+function selectCards(where: SQL | undefined, orderBy: SQL[], limit: number, offset: number, viewerId?: string, pos?: { lat: number; lng: number }) {
+  return db.select(cardColumns(viewerId, pos)).from(L).innerJoin(U, eq(U.id, L.sellerId))
+    .where(where).orderBy(...orderBy).limit(limit).offset(offset);
+}
+
+export const toCard = (r: CardRow): ListingCard => ({
+  ...r,
+  imageCount: Number(r.imageCount),
+  isFavorite: Boolean(r.isFavorite),
+  createdAt: iso(r.createdAt),
+  distanceKm: r.distanceKm == null ? null : Math.round(Number(r.distanceKm) * 10) / 10,
+});
+
+export async function listCards(opts: { where?: SQL; orderBy: SQL[]; limit: number; offset?: number; viewerId?: string; pos?: { lat: number; lng: number } }) {
+  const rows = await selectCards(opts.where, opts.orderBy, opts.limit, opts.offset ?? 0, opts.viewerId, opts.pos);
+  return rows.map(toCard);
+}
+
+export async function countListings(where?: SQL) {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(L).innerJoin(U, eq(U.id, L.sellerId)).where(where);
+  return Number(r?.n ?? 0);
+}
+
+export async function getPublicUser(id: string): Promise<PublicUser> {
+  const [u] = await db.select().from(U).where(eq(U.id, id));
+  if (!u) throw notFound('Không tìm thấy người dùng');
+  const [stats] = await db.select({
+    ratingAvg: sql<number>`coalesce((select avg(rating)::float from reviews r where r.seller_id = ${id}), 0)`,
+    ratingCount: sql<number>`(select count(*)::int from reviews r where r.seller_id = ${id})`,
+    active: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'active')`,
+    sold: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'sold')`,
+  }).from(sql`(select 1) as one`);
+  return {
+    id: u.id, name: u.name, avatarUrl: u.avatarUrl, province: u.province, district: u.district, bio: u.bio,
+    verified: u.verified, joinedAt: iso(u.createdAt), lastActiveAt: iso(u.lastActiveAt),
+    ratingAvg: Math.round(Number(stats?.ratingAvg ?? 0) * 10) / 10,
+    ratingCount: Number(stats?.ratingCount ?? 0),
+    activeListingCount: Number(stats?.active ?? 0),
+    soldCount: Number(stats?.sold ?? 0),
+    phoneMasked: u.phone ? maskPhone(u.phone) : 'Chưa cập nhật',
+  };
+}
+
+export const activeOnly = () => and(eq(L.status, 'active'), sql`${L.expiresAt} > now()`);

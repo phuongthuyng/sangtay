@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/* Design tokens đồng bộ Figma (Color / Spacing & Radius / Text styles) */
+@theme {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-muted: var(--bg-muted);
+  --color-brand: #ff5a1f;
+  --color-brand-hover: var(--bg-brand-hover);
+  --color-brand-subtle: var(--bg-brand-subtle);
+  --color-inverse: var(--bg-inverse);
+  --color-accent: #fdb022;
+
+  --color-fg: var(--text-primary);
+  --color-fg-2: var(--text-secondary);
+  --color-fg-3: var(--text-tertiary);
+  --color-fg-brand: var(--text-brand);
+  --color-price: var(--text-price);
+  --color-link: var(--text-link);
+
+  --color-line: var(--border-default);
+  --color-line-strong: var(--border-strong);
+  --color-focus: #2e90fa;
+
+  --color-success: #12b76a;
+  --color-success-fg: var(--text-success);
+  --color-success-subtle: var(--bg-success-subtle);
+  --color-danger: #f04438;
+  --color-danger-fg: var(--text-danger);
+  --color-danger-subtle: var(--bg-danger-subtle);
+  --color-warning: #fdb022;
+  --color-warning-fg: var(--text-warning);
+  --color-warning-subtle: var(--bg-warning-subtle);
+  --color-info-subtle: var(--bg-info-subtle);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-xs: 0 1px 2px rgb(20 25 37 / 0.06);
+  --shadow-sm: 0 2px 6px rgb(20 25 37 / 0.06), 0 1px 2px rgb(20 25 37 / 0.04);
+  --shadow-md: 0 8px 24px rgb(20 25 37 / 0.08);
+  --shadow-lg: 0 20px 48px rgb(20 25 37 / 0.14);
+}
+
+:root {
+  --bg-page: #f6f7f9; --bg-surface: #ffffff; --bg-subtle: #edeff3; --bg-muted: #dce0e8;
+  --bg-brand-hover: #e8430a; --bg-brand-subtle: #fff4ed; --bg-inverse: #141925;
+  --bg-success-subtle: #ecfdf3; --bg-danger-subtle: #fef3f2; --bg-warning-subtle: #fffaeb; --bg-info-subtle: #eff8ff;
+  --text-primary: #141925; --text-secondary: #485165; --text-tertiary: #8a94a8; --text-brand: #e8430a;
+  --text-price: #d92d20; --text-link: #1570ef; --text-success: #027a48; --text-danger: #b42318; --text-warning: #b54708;
+  --border-default: #dce0e8; --border-strong: #b9c0ce;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-page: #0b0f17; --bg-surface: #141925; --bg-subtle: #222938; --bg-muted: #343c4e;
+  --bg-brand-hover: #ff7a38; --bg-brand-subtle: #7a2610; --bg-inverse: #ffffff;
+  --bg-success-subtle: #027a48; --bg-danger-subtle: #b42318; --bg-warning-subtle: #b54708; --bg-info-subtle: #175cd3;
+  --text-primary: #f6f7f9; --text-secondary: #b9c0ce; --text-tertiary: #8a94a8; --text-brand: #ff7a38;
+  --text-price: #f04438; --text-link: #2e90fa; --text-success: #d1fadf; --text-danger: #fee4e2; --text-warning: #fef0c7;
+  --border-default: #343c4e; --border-strong: #485165;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-page text-fg font-sans text-sm leading-[22px]; }
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+}
+
+/* Text styles từ Figma */
+@utility text-display-xl { font-size: 56px; line-height: 64px; font-weight: 800; letter-spacing: -1.5px; }
+@utility text-display-l { font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -1px; }
+@utility text-h1 { font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -0.5px; }
+@utility text-h2 { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.3px; }
+@utility text-h3 { font-size: 20px; line-height: 28px; font-weight: 600; }
+@utility text-h4 { font-size: 17px; line-height: 24px; font-weight: 600; }
+@utility text-body-l { font-size: 16px; line-height: 24px; }
+@utility text-body-s { font-size: 13px; line-height: 20px; }
+@utility text-caption { font-size: 12px; line-height: 16px; }
+@utility text-label-l { font-size: 16px; line-height: 24px; font-weight: 600; }
+@utility text-label-m { font-size: 14px; line-height: 20px; font-weight: 600; }
+@utility text-label-s { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.2px; }
+@utility text-price-l { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.3px; }
+@utility text-price-m { font-size: 17px; line-height: 24px; font-weight: 700; }
+@utility text-price-s { font-size: 15px; line-height: 22px; font-weight: 700; }
+
+@utility container-page { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: 16px; }
+@utility scrollbar-none { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }

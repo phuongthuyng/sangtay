@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.expo/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
+apps/api/data/
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+apps/mobile/ios/
+apps/mobile/android/
+*.tsbuildinfo

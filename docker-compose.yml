@@ -1,0 +1,40 @@
+# Chạy toàn bộ backend bằng Docker:  docker compose up --build
+# - db:  PostgreSQL 16
+# - api: Sang Tay API (tự chạy migration khi khởi động). Seed dữ liệu mẫu:
+#        docker compose exec api node dist/seed.js
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sangtay
+      POSTGRES_PASSWORD: sangtay
+      POSTGRES_DB: sangtay
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sangtay"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://sangtay:sangtay@db:5432/sangtay
+      JWT_SECRET: doi-chuoi-bi-mat-nay-khi-deploy
+      CORS_ORIGINS: http://localhost:5173,http://localhost:8081
+    ports:
+      - "4000:4000"
+    volumes:
+      - uploads:/app/apps/api/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:
