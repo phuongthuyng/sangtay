@@ -5,8 +5,13 @@ export const API_URL: string =
 
 const TOKEN_KEY = 'sangtay.token';
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY)),
+  get: () => sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY),
+  /** `remember = false`: phiên đăng nhập mất khi đóng tab */
+  set: (t: string | null, remember = true) => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    if (t) (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, t);
+  },
 };
 
 export class ApiError extends Error {
@@ -38,7 +43,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
       body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     });
   } catch {
-    throw new ApiError(0, 'Không kết nối được máy chủ. Kiểm tra API đã chạy chưa (pnpm dev:api).');
+    throw new ApiError(0, 'Không kết nối được máy chủ. Vui lòng thử lại sau giây lát.');
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({ error: 'Có lỗi xảy ra' }))) as ApiErrorBody;

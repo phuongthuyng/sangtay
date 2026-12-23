@@ -7,7 +7,7 @@ interface AuthCtx {
   user: Me | null;
   loading: boolean;
   token: string | null;
-  login: (input: LoginInput) => Promise<Me>;
+  login: (input: LoginInput, remember?: boolean) => Promise<Me>;
   register: (input: RegisterInput) => Promise<Me>;
   /** Đăng nhập bằng Google ID token (credential của Google Identity Services) */
   loginWithGoogle: (idToken: string) => Promise<Me>;
@@ -29,8 +29,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
 
-  const accept = useCallback((res: { token: string; user: Me }) => {
-    tokenStore.set(res.token);
+  const accept = useCallback((res: { token: string; user: Me }, remember = true) => {
+    tokenStore.set(res.token, remember);
     setToken(res.token);
     qc.setQueryData(['me', res.token], res.user);
     void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: token ? (me.data ?? null) : null,
     loading: Boolean(token) && me.isLoading,
     token,
-    login: async (input) => accept(await api('/auth/login', { body: input })),
+    login: async (input, remember) => accept(await api('/auth/login', { body: input }), remember),
     register: async (input) => accept(await api('/auth/register', { body: input })),
     loginWithGoogle: async (idToken) => accept(await api('/auth/google', { body: { idToken } })),
     acceptSession: accept,

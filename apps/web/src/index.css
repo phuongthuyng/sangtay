@@ -60,8 +60,8 @@
 
 .dark {
   --bg-page: #0b0f17; --bg-surface: #141925; --bg-subtle: #222938; --bg-muted: #343c4e;
-  --bg-brand-hover: #ff7a38; --bg-brand-subtle: #7a2610; --bg-inverse: #ffffff;
-  --bg-success-subtle: #027a48; --bg-danger-subtle: #b42318; --bg-warning-subtle: #b54708; --bg-info-subtle: #175cd3;
+  --bg-brand-hover: #ff7a38; --bg-brand-subtle: #40190d; --bg-inverse: #ffffff;
+  --bg-success-subtle: #0b3a28; --bg-danger-subtle: #471a17; --bg-warning-subtle: #42280c; --bg-info-subtle: #142f55;
   --text-primary: #f6f7f9; --text-secondary: #b9c0ce; --text-tertiary: #8a94a8; --text-brand: #ff7a38;
   --text-price: #f04438; --text-link: #2e90fa; --text-success: #d1fadf; --text-danger: #fee4e2; --text-warning: #fef0c7;
   --border-default: #343c4e; --border-strong: #485165;
@@ -91,5 +91,14 @@
 @utility text-price-m { font-size: 17px; line-height: 24px; font-weight: 700; }
 @utility text-price-s { font-size: 15px; line-height: 22px; font-weight: 700; }
 
-@utility container-page { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: 16px; }
+@utility container-page { width: 100%; max-width: 1232px; margin-inline: auto; padding-inline: 16px; }
 @utility scrollbar-none { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* Thanh trượt khoảng giá: hai input chồng lên nhau, chỉ núm kéo nhận chuột */
+@utility range-thumb {
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  &::-webkit-slider-thumb { appearance: none; pointer-events: auto; width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 2px solid var(--color-brand); cursor: grab; }
+  &::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 999px; background: #fff; border: 2px solid var(--color-brand); cursor: grab; }
+}

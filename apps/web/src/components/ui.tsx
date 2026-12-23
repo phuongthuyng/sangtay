@@ -1,6 +1,6 @@
-import { Loader2, Star } from 'lucide-react';
+import { ChevronDown, Loader2, Star, X } from 'lucide-react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { forwardRef } from 'react';
+import { forwardRef, useEffect } from 'react';
 import { img } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
@@ -76,8 +76,8 @@ export function Chip({ selected, children, onClick, icon, className }: { selecte
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-label-s transition-colors',
-        selected ? 'border-brand bg-brand-subtle text-fg-brand' : 'border-line bg-surface text-fg-2 hover:border-line-strong',
+        'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-body-s font-medium transition-colors',
+        selected ? 'border-brand bg-brand-subtle text-fg-brand' : 'border-line bg-surface text-fg hover:border-line-strong',
         className,
       )}
     >
@@ -109,7 +109,7 @@ export function Field({ label, error, hint, children, className, required }: Fie
   );
 }
 
-const inputBase = 'w-full rounded-md border bg-surface px-3.5 text-body-l text-fg placeholder:text-fg-3 transition-colors focus:border-focus focus:outline-none focus:ring-4 focus:ring-focus/15 disabled:bg-subtle disabled:text-fg-3';
+const inputBase = 'w-full rounded-md border bg-surface px-3.5 text-body-l text-fg placeholder:text-fg-3 transition-colors focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15 disabled:bg-subtle disabled:text-fg-3';
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; leading?: ReactNode; trailing?: ReactNode }>(
   function Input({ className, invalid, leading, trailing, ...rest }, ref) {
     return (
@@ -128,27 +128,61 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   },
 );
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(
-  function Select({ className, invalid, children, ...rest }, ref) {
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; leading?: ReactNode }>(
+  function Select({ className, invalid, leading, children, ...rest }, ref) {
     return (
-      <select ref={ref} className={cn(inputBase, 'h-12 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%238a94a8%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-[position:right_14px_center] bg-no-repeat pr-10', invalid ? 'border-danger' : 'border-line', className)} {...rest}>
-        {children}
-      </select>
+      <span className="relative flex items-center">
+        {leading && <span className="pointer-events-none absolute left-3 text-fg-2">{leading}</span>}
+        <select ref={ref} className={cn(inputBase, 'h-12 cursor-pointer appearance-none truncate pr-10', invalid ? 'border-danger' : 'border-line', leading && 'pl-9', className)} {...rest}>
+          {children}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 size-4 text-fg-2" />
+      </span>
     );
   },
 );
 
-export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+/** `leading`: công tắc nằm bên trái nhãn (cột bộ lọc, form đăng tin) */
+export function Toggle({ checked, onChange, label, hint, leading }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; leading?: boolean }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="flex w-full items-start justify-between gap-4 text-left">
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={cn('flex w-full text-left', leading ? 'flex-row-reverse items-center justify-end gap-2.5' : 'items-start justify-between gap-4')}>
       <span>
-        <span className="block text-label-m">{label}</span>
+        <span className={cn('block', leading ? 'text-body-s' : 'text-label-m')}>{label}</span>
         {hint && <span className="block text-caption text-fg-3">{hint}</span>}
       </span>
-      <span className={cn('relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors', checked ? 'bg-brand' : 'bg-muted')}>
-        <span className={cn('absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
+      <span className={cn('relative h-6 w-10 shrink-0 rounded-full transition-colors', !leading && 'mt-0.5', checked ? 'bg-brand' : 'bg-muted')}>
+        <span className={cn('absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
       </span>
     </button>
+  );
+}
+
+export function Radio({ checked }: { checked: boolean }) {
+  return (
+    <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px]', checked ? 'border-brand bg-brand' : 'border-line-strong bg-surface')}>
+      {checked && <span className="size-2 rounded-full bg-white" />}
+    </span>
+  );
+}
+
+export function Modal({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', h);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', h); document.body.style.overflow = ''; };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-black/45" onClick={onClose} />
+      <div className={cn('relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-xl bg-surface p-6 shadow-lg sm:rounded-xl', className)}>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="text-h3">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="flex size-9 items-center justify-center rounded-full hover:bg-subtle"><X className="size-5" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
 

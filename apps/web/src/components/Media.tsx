@@ -10,7 +10,7 @@ export function Media({ src, category, alt, className, iconSize = 48 }: { src?: 
   const url = img(src);
   const cat = categoryBySlug(category);
   if (url && !broken) {
-    return <img src={url} alt={alt} loading="lazy" onError={() => setBroken(true)} className={cn('object-cover', className)} />;
+    return <img src={url} alt={alt} loading="lazy" onError={() => setBroken(true)} className={cn(!className?.includes('object-contain') && 'object-cover', className)} />;
   }
   return (
     <div

@@ -1,5 +1,5 @@
 import type {
-  Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, PublicUser, Review, Category,
+  AppNotification, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, Category, SearchFacets, Voucher,
 } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
@@ -75,3 +75,52 @@ export function useOrders(role?: 'buyer' | 'seller') {
 }
 export const useOrder = (id?: string) =>
   useQuery({ queryKey: ['orders', 'one', id], queryFn: () => api<Order>(`/orders/${id}`), enabled: Boolean(id) });
+
+export const useFacets = (params: Record<string, string | undefined>) =>
+  useQuery({ queryKey: ['facets', params], queryFn: () => api<SearchFacets>('/listings/facets', { query: params }), placeholderData: (prev) => prev });
+export type Suggestion = Pick<ListingCard, 'id' | 'slug' | 'title' | 'category' | 'price'>;
+export const useSuggest = (q: string) =>
+  useQuery({ queryKey: ['suggest', q], queryFn: () => api<Suggestion[]>('/listings/suggest', { query: { q } }), enabled: q.length >= 2, placeholderData: (prev) => prev });
+export const usePriceSuggestion = (category: string, title: string) =>
+  useQuery({ queryKey: ['price-suggestion', category, title], queryFn: () => api<PriceSuggestion | null>('/listings/price-suggestion', { query: { category, title } }), enabled: Boolean(category) && title.length >= 5 });
+export const useRecentListings = (ids: string[]) =>
+  useQuery({
+    queryKey: ['listings', 'recent', ids],
+    queryFn: async () => {
+      const r = await api<Paginated<ListingCard>>('/listings', { query: { ids: ids.join(','), pageSize: ids.length } });
+      return r.items.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    },
+    enabled: ids.length > 0,
+  });
+
+export function useNotifications() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['notifications'], queryFn: () => api<AppNotification[]>('/notifications'), enabled: Boolean(token) });
+}
+export function useUnreadNotifications() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['notifications', 'unread'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), enabled: Boolean(token), refetchInterval: 60_000 });
+}
+export function useVouchers() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['vouchers'], queryFn: () => api<Voucher[]>('/me/vouchers'), enabled: Boolean(token) });
+}
+export function useMyReviews() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['my-reviews'], queryFn: () => api<MyReviews>('/me/reviews'), enabled: Boolean(token) });
+}
+export function useFollowingListings() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['listings', 'following'], queryFn: () => api<ListingCard[]>('/me/following/listings'), enabled: Boolean(token) });
+}
+export function useToggleFollow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) => api(`/users/${id}/follow`, { method: on ? 'POST' : 'DELETE' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['user'] });
+      void qc.invalidateQueries({ queryKey: ['listing'] });
+      void qc.invalidateQueries({ queryKey: ['listings', 'following'] });
+    },
+  });
+}
