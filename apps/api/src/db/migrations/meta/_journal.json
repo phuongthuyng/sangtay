@@ -43,6 +43,13 @@
       "when": 1798017157840,
       "tag": "0005_listing_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798017307858,
+      "tag": "0006_trust_and_moderation",
+      "breakpoints": true
     }
   ]
 }

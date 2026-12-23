@@ -1,13 +1,17 @@
+import type { PendingReview } from '@sangtay/shared';
 import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { PageTitle } from '@/components/nav';
+import { ReviewDialog } from '@/components/ReviewDialog';
 import { ReviewCard } from '@/components/ReviewCard';
-import { Card, EmptyState, Spinner, Stars } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Spinner, Stars } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { useMyReviews } from '@/lib/queries';
+import { useMyReviews, usePendingReviews } from '@/lib/queries';
 
 export default function MyReviews() {
   const { data, isLoading } = useMyReviews();
+  const pending = usePendingReviews().data ?? [];
+  const [writing, setWriting] = useState<PendingReview | null>(null);
   const [tab, setTab] = useState<'received' | 'given'>('received');
   if (isLoading || !data) return <div className="flex justify-center py-12"><Spinner /></div>;
   const { received, given } = data;
@@ -36,6 +40,21 @@ export default function MyReviews() {
           </div>
         </Card>
       )}
+      {pending.length > 0 && (
+        <Card className="mb-5 p-5">
+          <h2 className="mb-3 text-h4">Chờ bạn đánh giá</h2>
+          <ul className="divide-y divide-line">
+            {pending.map((p) => (
+              <li key={p.kind + p.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <Avatar name={p.person.name} src={p.person.avatarUrl} />
+                <div className="min-w-0 flex-1"><p className="text-label-m">{p.person.name}</p><p className="truncate text-caption text-fg-2">{p.title}</p></div>
+                <Button size="sm" onClick={() => setWriting(p)}>Đánh giá</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {writing && <ReviewDialog p={writing} onClose={() => setWriting(null)} />}
       <div className="mb-4 flex gap-6 border-b border-line">
         {([['received', `Nhận được (${received.length})`], ['given', `Đã viết (${given.length})`]] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={cn('-mb-px border-b-[3px] pb-3 text-label-m', tab === k ? 'border-brand text-fg-brand' : 'border-transparent text-fg-2')}>{l}</button>
@@ -45,7 +64,7 @@ export default function MyReviews() {
         {tab === 'received'
           ? received.map((r) => <ReviewCard key={r.id} r={r} person={r.reviewer} />)
           : given.map((r) => <ReviewCard key={r.id} r={r} person={r.seller} />)}
-        {(tab === 'received' ? received : given).length === 0 && <Card><EmptyState icon={<Star className="size-7" />} title={tab === 'received' ? 'Chưa có ai đánh giá bạn' : 'Bạn chưa viết đánh giá nào'} desc="Sau khi đơn hàng hoàn tất, người mua có thể đánh giá người bán." /></Card>}
+        {(tab === 'received' ? received : given).length === 0 && <Card><EmptyState icon={<Star className="size-7" />} title={tab === 'received' ? 'Chưa có ai đánh giá bạn' : 'Bạn chưa viết đánh giá nào'} desc="Sau khi đơn hàng hoàn tất, hai bên có thể đánh giá lẫn nhau." /></Card>}
       </div>
     </>
   );

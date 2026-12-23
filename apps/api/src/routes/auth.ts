@@ -7,7 +7,7 @@ import { and, eq, gt, isNull, or } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { env } from '../env';
-import { hashPassword, me, requireAuth, signToken, verifyPassword } from '../lib/auth';
+import { BANNED_MESSAGE, hashPassword, me, requireAuth, signToken, verifyPassword } from '../lib/auth';
 import { verifyGoogleIdToken } from '../lib/google';
 import { badRequest, HttpError, notFound, parse } from '../lib/http';
 import { mailTemplates, sendMail } from '../lib/mail';
@@ -21,6 +21,7 @@ type UserRow = typeof U.$inferSelect;
 export const toMe = (u: UserRow): Me => ({
   id: u.id, name: u.name, phone: u.phone, email: u.email, avatarUrl: u.avatarUrl, province: u.province,
   district: u.district, bio: u.bio, verified: u.verified, isShop: u.isShop, walletBalance: u.walletBalance, joinedAt: iso(u.createdAt),
+  role: u.role, showPhone: u.showPhone, verificationPending: Boolean(u.verificationRequestedAt) && !u.verified,
   hasPassword: Boolean(u.passwordHash), googleLinked: Boolean(u.googleId),
 });
 
@@ -51,6 +52,7 @@ authRouter.post('/login', async (req, res) => {
   if (!u || !(await verifyPassword(password, u.passwordHash!))) {
     throw new HttpError(401, 'Số điện thoại/email hoặc mật khẩu không đúng');
   }
+  if (u.bannedAt) throw new HttpError(403, BANNED_MESSAGE);
   res.json(session(u));
 });
 
@@ -70,6 +72,7 @@ authRouter.post('/google', async (req, res) => {
   if (!u) {
     [u] = await db.insert(U).values({ name: g.name, email: g.email, googleId: g.sub, avatarUrl: g.picture, verified: true }).returning();
   }
+  if (u!.bannedAt) throw new HttpError(403, BANNED_MESSAGE);
   res.status(200).json(session(u!));
 });
 

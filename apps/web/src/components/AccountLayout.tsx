@@ -1,5 +1,5 @@
 import { formatMoney } from '@sangtay/shared';
-import { Bell, ChevronRight, Heart, List, LogOut, Package, Pencil, Settings, Star, Truck, User, Wallet } from 'lucide-react';
+import { Bell, ChevronRight, Heart, List, LogOut, Package, Pencil, Settings, ShieldCheck, Star, Truck, User, Wallet, type LucideIcon } from 'lucide-react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -46,7 +46,7 @@ export default function AccountLayout() {
   const selling = useOrders('seller').data?.filter(isOpen).length;
   const unread = useUnreadNotifications().data?.count;
   if (!user) return null;
-  const items = [
+  const items: { to: string; label: string; icon: LucideIcon; count?: number; note?: string }[] = [
     { to: '/quan-ly-tin', label: 'Quản lý tin đăng', icon: List, count: stats?.active },
     { to: '/don-hang', label: 'Đơn mua', icon: Package, count: buying },
     { to: '/don-hang?loai=ban', label: 'Đơn bán', icon: Truck, count: selling },
@@ -56,6 +56,7 @@ export default function AccountLayout() {
     { to: '/danh-gia', label: 'Đánh giá của tôi', icon: Star },
     { to: `/nguoi-ban/${user.id}`, label: 'Trang cá nhân', icon: User },
     { to: '/tai-khoan', label: 'Cài đặt tài khoản', icon: Settings },
+    ...(user.role === 'admin' ? [{ to: '/quan-tri', label: 'Quản trị', icon: ShieldCheck }] : []),
   ];
   const current = loc.pathname + (loc.search.includes('loai=ban') ? '?loai=ban' : '');
   const row = 'flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm';

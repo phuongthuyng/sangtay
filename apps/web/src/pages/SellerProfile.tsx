@@ -1,16 +1,17 @@
 import { formatDate, timeAgo } from '@sangtay/shared';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, CalendarDays, MapPin, Star, Store, UserCheck, UserPlus } from 'lucide-react';
+import { BadgeCheck, Ban, CalendarDays, Flag, MapPin, Star, Store, UserCheck, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ProductGrid, ProductGridSkeleton } from '@/components/ProductCard';
+import { ReportDialog } from '@/components/ReportDialog';
 import { ReviewCard } from '@/components/ReviewCard';
 import { toast } from '@/components/Toaster';
 import { Avatar, Badge, Button, Card, EmptyState, Skeleton, Stars } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
-import { useReviews, useToggleFollow, useUser } from '@/lib/queries';
+import { useReviews, useToggleBlock, useToggleFollow, useUser } from '@/lib/queries';
 import type { ListingCard, Paginated } from '@sangtay/shared';
 
 export default function SellerProfile() {
@@ -22,11 +23,14 @@ export default function SellerProfile() {
   const reviews = useReviews(id);
   const listings = useQuery({ queryKey: ['listings', { sellerId: id }], queryFn: () => api<Paginated<ListingCard>>('/listings', { query: { sellerId: id, pageSize: 60 } }), enabled: Boolean(id) });
   const [tab, setTab] = useState<'listings' | 'reviews'>('listings');
+  const [reporting, setReporting] = useState(false);
+  const block = useToggleBlock();
   const u = user.data;
   if (user.isLoading) return <div className="container-page py-6"><Skeleton className="h-48" /></div>;
   if (!u) return <div className="container-page"><EmptyState icon={<Store className="size-7" />} title="Không tìm thấy người dùng" /></div>;
   return (
     <div className="container-page py-6">
+      {reporting && <ReportDialog id={u.id} kind="user" onClose={() => setReporting(false)} />}
       <Card className="overflow-hidden">
         <div className="h-24 bg-gradient-to-r from-brand-subtle to-[#ffc7a3] md:h-32 dark:to-[#7a3110]" />
         <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row">
@@ -50,6 +54,12 @@ export default function SellerProfile() {
                 onClick={() => (me ? follow.mutate({ id: u.id, on: !u.isFollowing }, { onSuccess: () => toast(u.isFollowing ? 'Đã bỏ theo dõi' : 'Bạn sẽ nhận thông báo khi có tin mới') }) : nav('/dang-nhap', { state: { from: location.pathname } }))}>
                 {u.isFollowing ? 'Đang theo dõi' : 'Theo dõi'}
               </Button>
+            )}
+            {me && me.id !== u.id && (
+              <div className="flex gap-4 text-label-s text-fg-2">
+                <button type="button" className="inline-flex items-center gap-1 hover:text-fg" onClick={() => setReporting(true)}><Flag className="size-3.5" />Báo cáo</button>
+                <button type="button" className="inline-flex items-center gap-1 hover:text-fg" disabled={block.isPending} onClick={() => block.mutate({ id: u.id, on: !u.isBlocked })}><Ban className="size-3.5" />{u.isBlocked ? 'Bỏ chặn' : 'Chặn'}</button>
+              </div>
             )}
           </div>
         </div>

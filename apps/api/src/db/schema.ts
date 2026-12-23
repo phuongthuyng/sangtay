@@ -23,6 +23,11 @@ export const users = pgTable('users', {
   isShop: boolean('is_shop').notNull().default(false),
   /** Số dư ví Sang Tay (VNĐ). Chỉ thay đổi qua lib/wallet để luôn khớp với wallet_transactions */
   walletBalance: bigint('wallet_balance', { mode: 'number' }).notNull().default(0),
+  role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),
+  bannedAt: timestamp('banned_at', { withTimezone: true }),
+  verificationRequestedAt: timestamp('verification_requested_at', { withTimezone: true }),
+  /** Cho người đã đăng nhập xem số điện thoại */
+  showPhone: boolean('show_phone').notNull().default(false),
   createdAt: createdAt(),
   lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -46,6 +51,8 @@ export const listings = pgTable('listings', {
   lng: doublePrecision('lng'),
   status: text('status', { enum: ['active', 'reserved', 'sold', 'hidden', 'expired'] }).notNull().default('active'),
   isPriority: boolean('is_priority').notNull().default(false),
+  /** Quản trị viên đã gỡ: người bán không tự mở lại được */
+  removedReason: text('removed_reason'),
   /** null với tin ưu tiên không thời hạn */
   priorityUntil: timestamp('priority_until', { withTimezone: true }),
   /** Giá trước khi giảm, hiện dạng gạch ngang */
@@ -189,14 +196,21 @@ export const withdrawals = pgTable('withdrawals', {
 
 export const reviews = pgTable('reviews', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }).unique(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+  /** Giao dịch trực tiếp: đánh giá gắn với tin đăng thay cho đơn hàng */
+  listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'set null' }),
   reviewerId: uuid('reviewer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** Người được đánh giá; có thể là người mua khi người bán đánh giá lại */
   sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   listingTitle: text('listing_title'),
   rating: smallint('rating').notNull(),
   comment: text('comment'),
   createdAt: createdAt(),
-}, (t) => [index('reviews_seller_idx').on(t.sellerId)]);
+}, (t) => [
+  index('reviews_seller_idx').on(t.sellerId),
+  uniqueIndex('reviews_order_reviewer_uq').on(t.orderId, t.reviewerId),
+  uniqueIndex('reviews_listing_reviewer_uq').on(t.listingId, t.reviewerId),
+]);
 
 /** Expo push token của từng thiết bị đăng nhập */
 export const pushTokens = pgTable('push_tokens', {
@@ -231,7 +245,7 @@ export const paymentEvents = pgTable('payment_events', {
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing'] }).notNull(),
+  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing', 'account'] }).notNull(),
   title: text('title').notNull(),
   body: text('body').notNull(),
   link: text('link'),
@@ -259,9 +273,22 @@ export const vouchers = pgTable('vouchers', {
 
 export const reports = pgTable('reports', {
   id: uuid('id').primaryKey().defaultRandom(),
-  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  /** Tố cáo một tin đăng hoặc một người dùng */
+  listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'cascade' }),
+  reportedUserId: uuid('reported_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   reporterId: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   reason: text('reason').notNull(),
   detail: text('detail'),
+  resolution: text('resolution', { enum: ['dismissed', 'removed', 'banned'] }),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex('reports_listing_reporter_uq').on(t.listingId, t.reporterId)]);
+}, (t) => [
+  uniqueIndex('reports_listing_reporter_uq').on(t.listingId, t.reporterId),
+  uniqueIndex('reports_user_reporter_uq').on(t.reportedUserId, t.reporterId).where(sql`${t.listingId} is null`),
+]);
+
+export const blocks = pgTable('blocks', {
+  blockerId: uuid('blocker_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  blockedId: uuid('blocked_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })]);

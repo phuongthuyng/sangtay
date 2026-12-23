@@ -1,6 +1,6 @@
 import {
   BRAND_FIELDS, BUMP_COOLDOWN_HOURS, CATEGORIES, formatPrice, listingInputSchema, listingQuerySchema, listingStatusSchema, nextBumpAt,
-  PROMOTION, removeDiacritics, reportInputSchema, slugify, WARRANTY_FIELD,
+  PROMOTION, removeDiacritics, reportInputSchema, reviewInputSchema, slugify, WARRANTY_FIELD,
   type ListingCard, type ListingDetail, type ListingQuery, type Paginated, type PriceSuggestion, type SearchFacets,
 } from '@sangtay/shared';
 import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
@@ -12,6 +12,7 @@ import { resolveListingLocation } from '../lib/goong';
 import { notify, notifySold } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
 import { activeOnly, countListings, distanceSql, getPublicUser, iso, isOnSale, listCards } from '../lib/queries';
+import { addReview } from '../lib/reviews';
 import { moveMoney } from '../lib/wallet';
 
 const { conversations: C, orders: O, listings: L, listingImages: LI, favorites: F, users: U } = schema;
@@ -270,6 +271,7 @@ listingsRouter.put('/:id', requireAuth, async (req, res) => {
 listingsRouter.patch('/:id/status', requireAuth, async (req, res) => {
   const l = await editableListing(req);
   const { status, buyerId } = parse(listingStatusSchema, req.body);
+  if (status === 'active' && l.removedReason) throw new HttpError(403, `Tin đã bị gỡ: ${l.removedReason}`);
   if (status !== 'sold' && l.status === 'sold') {
     const [done] = await db.select({ id: O.id }).from(O).where(and(eq(O.listingId, l.id), eq(O.status, 'completed'))).limit(1);
     if (done) throw new HttpError(409, 'Món này đã bán qua Sang Tay. Hãy đăng tin mới nếu bạn còn hàng');
@@ -280,6 +282,9 @@ listingsRouter.patch('/:id/status', requireAuth, async (req, res) => {
   }
   await db.update(L).set({ status, soldToId: status === 'sold' ? buyerId ?? null : null, updatedAt: new Date() }).where(eq(L.id, l.id));
   if (status === 'sold' && l.status !== 'sold') void notifySold(l.id, buyerId);
+  if (status === 'sold' && buyerId) {
+    void notify([buyerId], { type: 'review', title: `${me(req).name} xác nhận đã bán hàng cho bạn`, body: `Đánh giá giao dịch "${l.title}"`, link: '/danh-gia' });
+  }
   res.json({ ok: true });
 });
 
@@ -339,9 +344,19 @@ listingsRouter.delete('/:id/favorite', requireAuth, async (req, res) => {
   res.json({ isFavorite: false });
 });
 
+listingsRouter.post('/:id/review', requireAuth, async (req, res) => {
+  const l = await loadListing(param(req, 'id'));
+  const userId = me(req).id;
+  if (l.status !== 'sold' || !l.soldToId || (userId !== l.soldToId && userId !== l.sellerId)) throw forbidden('Chỉ người mua và người bán của tin này được đánh giá');
+  await addReview({
+    reviewerId: userId, revieweeId: userId === l.sellerId ? l.soldToId : l.sellerId, listingId: l.id, title: l.title, ...parse(reviewInputSchema, req.body),
+  });
+  res.status(201).json({ ok: true });
+});
+
 listingsRouter.post('/:id/report', requireAuth, async (req, res) => {
   const l = await loadListing(param(req, 'id'));
   const input = parse(reportInputSchema, req.body);
-  await db.insert(schema.reports).values({ listingId: l.id, reporterId: me(req).id, reason: input.reason, detail: input.detail ?? null }).onConflictDoNothing();
+  await db.insert(schema.reports).values({ listingId: l.id, reportedUserId: l.sellerId, reporterId: me(req).id, reason: input.reason, detail: input.detail ?? null }).onConflictDoNothing();
   res.status(201).json({ ok: true });
 });

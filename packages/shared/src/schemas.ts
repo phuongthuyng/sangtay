@@ -30,6 +30,7 @@ export const profileUpdateSchema = z.object({
   avatarUrl: z.string().optional(),
   phone: phoneVN.optional(),
   isShop: z.boolean().optional(),
+  showPhone: z.boolean().optional(),
 });
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 
@@ -123,6 +124,23 @@ export const reportInputSchema = z.object({
   reason: z.enum(REPORT_REASONS.map((r) => r.value) as [string, ...string[]], 'Chọn lý do'),
   detail: z.string().trim().max(500).optional(),
 });
+
+export const USER_REPORT_REASONS = [
+  { value: 'scam', label: 'Lừa đảo, chiếm đoạt tiền' },
+  { value: 'harassment', label: 'Quấy rối, xúc phạm' },
+  { value: 'spam', label: 'Spam, quảng cáo' },
+  { value: 'no_show', label: 'Hẹn rồi không đến' },
+  { value: 'other', label: 'Lý do khác' },
+] as const;
+
+export const userReportInputSchema = z.object({
+  reason: z.enum(USER_REPORT_REASONS.map((r) => r.value) as [string, ...string[]], 'Chọn lý do'),
+  detail: z.string().trim().max(500).optional(),
+});
+
+export const adminReportSchema = z.object({ action: z.enum(['dismiss', 'remove', 'ban']) });
+export const adminDisputeSchema = z.object({ refund: z.boolean(), note: z.string().trim().min(5, 'Ghi lý do quyết định').max(500) });
+export const adminApprovalSchema = z.object({ approve: z.boolean() });
 
 export const startConversationSchema = z.object({
   listingId: z.string().min(1),

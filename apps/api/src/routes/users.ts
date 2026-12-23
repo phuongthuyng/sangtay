@@ -1,14 +1,16 @@
-import type { MyListingStats, MyReviews, Review } from '@sangtay/shared';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { userReportInputSchema, type MyListingStats, type MyReviews, type Review } from '@sangtay/shared';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, optionalAuth, requireAuth } from '../lib/auth';
-import { badRequest, notFound, param } from '../lib/http';
+import { assertNotBlocked } from '../lib/blocks';
+import { badRequest, forbidden, notFound, param, parse } from '../lib/http';
 import { notify } from '../lib/notify';
 import { activeOnly, getPublicUser, iso, listCards } from '../lib/queries';
+import { pendingReviews } from '../lib/reviews';
 import { listVouchers } from '../lib/vouchers';
 
-const { follows: FO, listings: L, reviews: R, users: U } = schema;
+const { blocks: B, follows: FO, listings: L, reviews: R, users: U } = schema;
 export const usersRouter = Router();
 export const meRouter = Router();
 
@@ -29,6 +31,43 @@ usersRouter.post('/:id/follow', requireAuth, async (req, res) => {
   const added = await db.insert(FO).values({ followerId: viewer.id, sellerId: id }).onConflictDoNothing().returning();
   if (added.length) void notify([id], { type: 'follow', title: 'Bạn có người theo dõi mới', body: `${viewer.name} vừa theo dõi bạn`, link: `/nguoi-ban/${viewer.id}` });
   res.json({ isFollowing: true });
+});
+
+/** Chặn thì hai bên cũng thôi theo dõi nhau */
+usersRouter.post('/:id/block', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  const userId = me(req).id;
+  if (!isUuid(id)) throw notFound('Không tìm thấy người dùng');
+  if (id === userId) throw badRequest('Bạn không thể chặn chính mình');
+  await getPublicUser(id);
+  await db.insert(B).values({ blockerId: userId, blockedId: id }).onConflictDoNothing();
+  await db.delete(FO).where(or(and(eq(FO.followerId, userId), eq(FO.sellerId, id)), and(eq(FO.followerId, id), eq(FO.sellerId, userId))));
+  res.json({ isBlocked: true });
+});
+
+usersRouter.delete('/:id/block', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  if (!isUuid(id)) throw notFound('Không tìm thấy người dùng');
+  await db.delete(B).where(and(eq(B.blockerId, me(req).id), eq(B.blockedId, id)));
+  res.json({ isBlocked: false });
+});
+
+usersRouter.post('/:id/report', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  if (!isUuid(id)) throw notFound('Không tìm thấy người dùng');
+  if (id === me(req).id) throw badRequest('Bạn không thể tố cáo chính mình');
+  await getPublicUser(id);
+  const input = parse(userReportInputSchema, req.body);
+  await db.insert(schema.reports).values({ reportedUserId: id, reporterId: me(req).id, reason: input.reason, detail: input.detail ?? null }).onConflictDoNothing();
+  res.status(201).json({ ok: true });
+});
+
+usersRouter.get('/:id/phone', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  const [u] = isUuid(id) ? await db.select({ phone: U.phone, show: U.showPhone }).from(U).where(eq(U.id, id)) : [];
+  if (!u?.phone || !u.show) throw forbidden('Người bán chọn không hiện số điện thoại');
+  await assertNotBlocked(me(req).id, id);
+  res.json({ phone: u.phone });
 });
 
 usersRouter.delete('/:id/follow', requireAuth, async (req, res) => {
@@ -119,6 +158,19 @@ meRouter.get('/reviews', requireAuth, async (req, res) => {
     given: given.map((r) => ({ ...base(r), reviewer: self, seller: person(r) })),
   };
   res.json(out);
+});
+
+meRouter.get('/reviews/pending', requireAuth, async (req, res) => {
+  res.json(await pendingReviews(me(req).id));
+});
+
+/** Quản trị viên duyệt dựa trên hồ sơ và lịch sử giao dịch, không thu giấy tờ tuỳ thân */
+meRouter.post('/verification', requireAuth, async (req, res) => {
+  const [u] = await db.select().from(U).where(eq(U.id, me(req).id));
+  if (u!.verified) throw badRequest('Tài khoản đã được xác thực');
+  if (!u!.phone || !u!.avatarUrl || !u!.province) throw badRequest('Hãy bổ sung số điện thoại, ảnh đại diện và khu vực trước khi gửi yêu cầu');
+  await db.update(U).set({ verificationRequestedAt: new Date() }).where(eq(U.id, u!.id));
+  res.json({ ok: true });
 });
 
 meRouter.get('/vouchers', requireAuth, async (req, res) => {

@@ -58,7 +58,7 @@ export function OrderCard({ o }: { o: Order }) {
         {o.status === 'pending_payment' || o.status === 'paid' ? (
           <Button title="Huỷ đơn" size="sm" variant="outline" onPress={() => Alert.alert('Huỷ đơn hàng này?', undefined, [{ text: 'Không', style: 'cancel' }, { text: 'Huỷ đơn', style: 'destructive', onPress: () => act.mutate({ path: 'cancel' }) }])} />
         ) : null}
-        {o.role === 'buyer' && o.status === 'completed' && !o.reviewed ? (
+        {o.status === 'completed' && !o.reviewed ? (
           <Row>
             {[1, 2, 3, 4, 5].map((i) => (
               <Pressable key={i} onPress={() => setRating(i)} hitSlop={4}><Star size={22} color="#fdb022" fill={i <= rating ? '#fdb022' : 'transparent'} /></Pressable>

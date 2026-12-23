@@ -1,7 +1,7 @@
 import { LISTING_STATUS_LABEL, formatPrice, formatPriceShort, formatTime, timeAgo, type Conversation, type Message } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, BadgeCheck, Check, CheckCheck, Flag, HandCoins, ImageIcon, Loader2, MapPin, MessageCircle, MoreHorizontal, Search, Send, ShieldAlert, Smile, Tag, User,
+  ArrowLeft, Ban, BadgeCheck, Check, CheckCheck, Flag, HandCoins, ImageIcon, Loader2, MapPin, MessageCircle, MoreHorizontal, Search, Send, ShieldAlert, Smile, Tag, User,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -14,7 +14,7 @@ import { api, img } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { usePosition } from '@/lib/geo';
-import { useConversations, useMessages } from '@/lib/queries';
+import { useConversations, useMessages, useToggleBlock } from '@/lib/queries';
 import { getSocket } from '@/lib/socket';
 
 const QUICK = {
@@ -202,6 +202,7 @@ function Thread({ conv }: { conv: Conversation }) {
   const [offering, setOffering] = useState(Boolean((loc.state as { offer?: boolean } | null)?.offer));
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const block = useToggleBlock();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const onSent = (m: Message) => {
@@ -259,7 +260,8 @@ function Thread({ conv }: { conv: Conversation }) {
             <div className="absolute right-0 top-12 z-20 w-56 rounded-lg border border-line bg-surface p-1.5 shadow-lg">
               <Link to={`/nguoi-ban/${conv.other.id}`} className={menuItem}><User className="size-4" /> Xem trang cá nhân</Link>
               <Link to={listingHref(conv.listing)} className={menuItem}><Tag className="size-4" /> Xem tin đăng</Link>
-              {conv.role === 'buyer' && <button type="button" className={menuItem} onClick={() => { setMenu(false); setReporting(true); }}><Flag className="size-4" /> Báo cáo tin đăng</button>}
+              <button type="button" className={menuItem} onClick={() => { setMenu(false); setReporting(true); }}><Flag className="size-4" /> {conv.role === 'buyer' ? 'Báo cáo tin đăng' : 'Báo cáo người dùng'}</button>
+              <button type="button" className={cn(menuItem, 'text-danger-fg')} disabled={block.isPending} onClick={() => { setMenu(false); block.mutate({ id: conv.other.id, on: !conv.blockedByMe }); }}><Ban className="size-4" /> {conv.blockedByMe ? 'Bỏ chặn' : 'Chặn người này'}</button>
             </div>
           )}
         </div>
@@ -290,9 +292,11 @@ function Thread({ conv }: { conv: Conversation }) {
         {typing && <p className="text-caption italic text-fg-3">{conv.other.name} đang soạn tin…</p>}
         <p className="mx-auto flex w-fit items-center gap-2 rounded-md bg-warning-subtle px-3 py-2 text-caption text-warning-fg"><ShieldAlert className="size-4 shrink-0" /> Không chuyển khoản đặt cọc trước khi xem hàng trực tiếp.</p>
       </div>
-      <Composer conv={conv} onSent={onSent} />
+      {conv.blockedByMe
+        ? <p className="border-t border-line bg-surface p-4 text-center text-body-s text-fg-2">Bạn đã chặn người này. <button type="button" className="font-semibold text-link hover:underline" onClick={() => block.mutate({ id: conv.other.id, on: false })}>Bỏ chặn</button> để nhắn tin tiếp.</p>
+        : <Composer conv={conv} onSent={onSent} />}
       {offering && open && <OfferDialog conv={conv} onSent={onSent} onClose={() => setOffering(false)} />}
-      {reporting && <ReportDialog id={conv.listing.id} onClose={() => setReporting(false)} />}
+      {reporting && <ReportDialog id={conv.role === 'buyer' ? conv.listing.id : conv.other.id} kind={conv.role === 'buyer' ? 'listing' : 'user'} onClose={() => setReporting(false)} />}
     </div>
   );
 }

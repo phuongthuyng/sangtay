@@ -7,19 +7,21 @@ import { z } from 'zod';
 import { db, schema } from '../db';
 import { env, features } from '../env';
 import { me, requireAuth } from '../lib/auth';
+import { assertNotBlocked } from '../lib/blocks';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
-import { notify, notifyOrder } from '../lib/notify';
+import { notifyOrder } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
 import {
   cancelOrder, completeOrder, createdOrder, getOrder, loadOrders, markOrderPaid, openDispute, replyDispute, shipOrder, withdrawDispute,
 } from '../lib/orders';
+import { addReview } from '../lib/reviews';
 import { isOnSale } from '../lib/queries';
 import { bankTransferInfo } from '../lib/vietqr';
 import { buildPaymentUrl } from '../lib/vnpay';
 import { applyVoucher } from '../lib/vouchers';
 import { moveMoney } from '../lib/wallet';
 
-const { conversations: C, orders: O, listings: L, listingImages: LI, reviews: R } = schema;
+const { conversations: C, orders: O, listings: L, listingImages: LI } = schema;
 export const ordersRouter = Router();
 ordersRouter.use(requireAuth);
 
@@ -56,6 +58,7 @@ ordersRouter.post('/', async (req, res) => {
     const [l] = await tx.select().from(L).where(eq(L.id, input.listingId)).for('update');
     if (!l) throw notFound('Tin đăng không tồn tại');
     if (l.sellerId === userId) throw badRequest('Bạn không thể mua tin của chính mình');
+    await assertNotBlocked(userId, l.sellerId, tx);
     if (!isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã được bán hoặc không còn hiển thị');
     if (!l.allowShipping) throw badRequest('Người bán chưa bật mua qua Sang Tay cho tin này — hãy chat để giao dịch trực tiếp');
     const amount = (await getAgreedPrice(tx, l, userId)) ?? l.price;
@@ -179,19 +182,8 @@ ordersRouter.post('/:id/dispute/withdraw', async (req, res) => {
 });
 
 ordersRouter.post('/:id/review', async (req, res) => {
-  const userId = me(req).id;
-  const o = await getOrder(userId, param(req, 'id'));
-  if (o.role !== 'buyer') throw forbidden();
+  const o = await getOrder(me(req).id, param(req, 'id'));
   if (o.status !== 'completed') throw new HttpError(409, 'Chỉ đánh giá được khi đơn đã hoàn tất');
-  const input = parse(reviewInputSchema, req.body);
-  const [exists] = await db.select({ id: R.id }).from(R).where(eq(R.orderId, o.id));
-  if (exists) throw new HttpError(409, 'Bạn đã đánh giá đơn hàng này');
-  await db.insert(R).values({
-    orderId: o.id, reviewerId: userId, sellerId: o.counterpart.id, rating: input.rating,
-    comment: input.comment ?? null, listingTitle: o.listing.title,
-  });
-  void notify([o.counterpart.id], {
-    type: 'review', title: `Bạn nhận được đánh giá ${input.rating} sao`, body: input.comment || `Đánh giá cho "${o.listing.title}"`, link: '/danh-gia',
-  });
+  await addReview({ reviewerId: me(req).id, revieweeId: o.counterpart.id, orderId: o.id, title: o.listing.title, ...parse(reviewInputSchema, req.body) });
   res.status(201).json({ ok: true });
 });

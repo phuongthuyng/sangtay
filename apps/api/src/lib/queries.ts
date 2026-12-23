@@ -58,6 +58,7 @@ export async function getPublicUser(id: string, viewerId?: string): Promise<Publ
     sold: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'sold')`,
     followers: sql<number>`(select count(*)::int from follows f where f.seller_id = ${id})`,
     following: viewerId ? sql<boolean>`exists(select 1 from follows f where f.seller_id = ${id} and f.follower_id = ${viewerId})` : sql<boolean>`false`,
+    blocked: viewerId ? sql<boolean>`exists(select 1 from blocks b where b.blocker_id = ${viewerId} and b.blocked_id = ${id})` : sql<boolean>`false`,
     asked: sql<number>`(select count(distinct c.id)::int from conversations c join messages m on m.conversation_id = c.id and m.sender_id = c.buyer_id where c.seller_id = ${id})`,
     replied: sql<number>`(select count(distinct c.id)::int from conversations c join messages m on m.conversation_id = c.id and m.sender_id = c.seller_id where c.seller_id = ${id})`,
   }).from(sql`(select 1) as one`);
@@ -71,6 +72,8 @@ export async function getPublicUser(id: string, viewerId?: string): Promise<Publ
     soldCount: Number(stats?.sold ?? 0),
     followerCount: Number(stats?.followers ?? 0),
     isFollowing: Boolean(stats?.following),
+    isBlocked: Boolean(stats?.blocked),
+    showPhone: u.showPhone && Boolean(u.phone),
     responseRate: asked ? Math.min(100, Math.round((Number(stats?.replied ?? 0) / asked) * 100)) : null,
     phoneMasked: u.phone ? maskPhone(u.phone) : 'Chưa cập nhật',
   };

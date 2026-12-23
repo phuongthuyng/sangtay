@@ -1,8 +1,9 @@
 import type {
-  AppNotification, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, Category, SearchFacets, Voucher, Wallet,
+  AppNotification, PendingReview, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, Category, SearchFacets, Voucher, Wallet,
 } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
+import { toast, toastError } from '@/components/Toaster';
 import { useAuth } from './auth';
 
 export type HomeData = { priority: ListingCard[]; latest: ListingCard[]; nearby: ListingCard[]; categories: (Category & { count: number })[] };
@@ -108,6 +109,18 @@ export function useVouchers() {
 export function useMyReviews() {
   const { token } = useAuth();
   return useQuery({ queryKey: ['my-reviews'], queryFn: () => api<MyReviews>('/me/reviews'), enabled: Boolean(token) });
+}
+export function usePendingReviews() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['pending-reviews'], queryFn: () => api<PendingReview[]>('/me/reviews/pending'), enabled: Boolean(token) });
+}
+export function useToggleBlock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) => api(`/users/${id}/block`, { method: on ? 'POST' : 'DELETE' }),
+    onSuccess: (_r, { on }) => { toast(on ? 'Đã chặn. Hai bên không nhắn tin hay mua bán với nhau được nữa' : 'Đã bỏ chặn'); void qc.invalidateQueries(); },
+    onError: toastError,
+  });
 }
 export function useWallet() {
   const { token } = useAuth();

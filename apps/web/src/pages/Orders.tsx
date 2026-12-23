@@ -9,8 +9,9 @@ import { CancelDialog, DisputeDialog, DisputeReplyDialog, ShipDialog } from '@/c
 import { NextStep } from '@/components/OrderInfo';
 import { OrderSteps } from '@/components/OrderSteps';
 import { listingHref } from '@/components/ProductCard';
-import { toast, toastError } from '@/components/Toaster';
-import { Avatar, Badge, Button, Card, EmptyState, Modal, Spinner, Textarea } from '@/components/ui';
+import { ReviewDialog } from '@/components/ReviewDialog';
+import { toastError } from '@/components/Toaster';
+import { Avatar, Badge, Button, Card, EmptyState, Spinner, } from '@/components/ui';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useOrders } from '@/lib/queries';
@@ -18,28 +19,6 @@ import { useOrders } from '@/lib/queries';
 const TONE: Record<Order['status'], 'warning' | 'info' | 'brand-subtle' | 'success' | 'danger' | 'neutral'> = {
   pending_payment: 'warning', paid: 'info', shipping: 'brand-subtle', disputed: 'danger', completed: 'success', cancelled: 'neutral',
 };
-
-function ReviewDialog({ o, onClose }: { o: Order; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-  const send = useMutation({
-    mutationFn: () => api(`/orders/${o.id}/review`, { body: { rating, comment: comment || undefined } }),
-    onSuccess: () => { toast('Cảm ơn bạn đã đánh giá'); void qc.invalidateQueries(); onClose(); },
-    onError: toastError,
-  });
-  return (
-    <Modal title={`Đánh giá ${o.counterpart.name}`} onClose={onClose}>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
-        <div className="flex justify-center gap-2">
-          {[1, 2, 3, 4, 5].map((i) => <button key={i} type="button" onClick={() => setRating(i)} aria-label={`${i} sao`} aria-pressed={i === rating}><Star className={cn('size-9', i <= rating ? 'fill-accent text-accent' : 'text-line-strong')} /></button>)}
-        </div>
-        <Textarea rows={3} maxLength={500} className="min-h-24" placeholder="Hàng có đúng mô tả không? Người bán phản hồi thế nào?" value={comment} onChange={(e) => setComment(e.target.value)} />
-        <Button block size="lg" type="submit" loading={send.isPending}>Gửi đánh giá</Button>
-      </form>
-    </Modal>
-  );
-}
 
 export function OrderCard({ o }: { o: Order }) {
   const qc = useQueryClient();
@@ -83,11 +62,11 @@ export function OrderCard({ o }: { o: Order }) {
         {o.role === 'buyer' && o.status === 'shipping' && !cod && <Button size="sm" variant="outline" icon={<AlertTriangle className="size-4" />} onClick={() => setDialog('dispute')}>Báo vấn đề</Button>}
         {o.role === 'buyer' && o.status === 'disputed' && <Button size="sm" variant="outline" loading={act.isPending} onClick={() => act.mutate({ path: 'dispute/withdraw' })}>Rút khiếu nại, đã nhận đúng hàng</Button>}
         {o.role === 'seller' && o.status === 'disputed' && o.dispute?.status === 'open' && <Button size="sm" onClick={() => setDialog('reply')}>Trả lời khiếu nại</Button>}
-        {o.role === 'buyer' && o.status === 'completed' && !o.reviewed && <Button size="sm" icon={<Star className="size-4" />} onClick={() => setDialog('review')}>Đánh giá</Button>}
+        {o.status === 'completed' && !o.reviewed && <Button size="sm" icon={<Star className="size-4" />} onClick={() => setDialog('review')}>Đánh giá</Button>}
         <Button size="sm" variant="outline" loading={chat.isPending} icon={<MessageCircle className="size-4" />} onClick={() => chat.mutate()}>{o.role === 'buyer' ? 'Nhắn người bán' : 'Nhắn người mua'}</Button>
       </div>
       {act.error && <p className="px-5 pb-3 text-caption text-danger-fg">{(act.error as Error).message}</p>}
-      {dialog === 'review' && <ReviewDialog o={o} onClose={close} />}
+      {dialog === 'review' && <ReviewDialog p={{ kind: 'order', id: o.id, title: o.listing.title, person: o.counterpart }} onClose={close} />}
       {dialog === 'ship' && <ShipDialog o={o} onClose={close} />}
       {dialog === 'cancel' && <CancelDialog o={o} onClose={close} />}
       {dialog === 'dispute' && <DisputeDialog o={o} onClose={close} />}

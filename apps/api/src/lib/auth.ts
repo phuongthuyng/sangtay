@@ -4,9 +4,11 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { db, schema } from '../db';
 import { env } from '../env';
-import { HttpError } from './http';
+import { forbidden, HttpError } from './http';
 
-export interface AuthUser { id: string; name: string }
+export interface AuthUser { id: string; name: string; role?: 'user' | 'admin' }
+
+export const BANNED_MESSAGE = 'Tài khoản đã bị khoá do vi phạm quy chế';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -47,13 +49,21 @@ export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction) {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const t = readToken(req);
   const u = t ? verifyToken(t) : null;
-  if (!u) return next(new HttpError(401, 'Vui lòng đăng nhập để tiếp tục'));
-  req.user = u;
-  // cập nhật "hoạt động lần cuối" — không chờ
-  void db.update(schema.users).set({ lastActiveAt: new Date() }).where(eq(schema.users.id, u.id)).catch(() => {});
+  if (!u) throw new HttpError(401, 'Vui lòng đăng nhập để tiếp tục');
+  // vừa cập nhật "hoạt động lần cuối" vừa đọc trạng thái mới nhất, vì token còn hạn 30 ngày sau khi bị khoá
+  const [row] = await db.update(schema.users).set({ lastActiveAt: new Date() }).where(eq(schema.users.id, u.id))
+    .returning({ role: schema.users.role, bannedAt: schema.users.bannedAt });
+  if (!row) throw new HttpError(401, 'Vui lòng đăng nhập để tiếp tục');
+  if (row.bannedAt) throw new HttpError(401, BANNED_MESSAGE);
+  req.user = { ...u, role: row.role };
+  next();
+}
+
+export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (req.user?.role !== 'admin') throw forbidden();
   next();
 }
 

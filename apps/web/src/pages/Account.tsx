@@ -1,6 +1,6 @@
 import { PROVINCES } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Camera } from 'lucide-react';
+import { BadgeCheck, Camera } from 'lucide-react';
 import { useState } from 'react';
 import { PageTitle } from '@/components/nav';
 import { toast, toastError } from '@/components/Toaster';
@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth';
 export default function Account() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: user?.name ?? '', phone: user?.phone ?? '', bio: user?.bio ?? '', province: user?.province ?? 'TP.HCM', district: user?.district ?? '', isShop: user?.isShop ?? false });
+  const [f, setF] = useState({ name: user?.name ?? '', phone: user?.phone ?? '', bio: user?.bio ?? '', province: user?.province ?? 'TP.HCM', district: user?.district ?? '', isShop: user?.isShop ?? false, showPhone: user?.showPhone ?? false });
   const save = useMutation({
     mutationFn: () => api('/auth/me', { method: 'PATCH', body: { ...f, phone: f.phone || undefined } }),
     onSuccess: () => { toast('Đã lưu thay đổi'); void qc.invalidateQueries({ queryKey: ['me'] }); },
@@ -20,6 +20,11 @@ export default function Account() {
   const changePw = useMutation({
     mutationFn: () => api('/auth/change-password', { body: { ...pw, currentPassword: pw.currentPassword || undefined } }),
     onSuccess: () => { setPw({ currentPassword: '', newPassword: '' }); void qc.invalidateQueries({ queryKey: ['me'] }); },
+  });
+  const verify = useMutation({
+    mutationFn: () => api('/me/verification', { method: 'POST' }),
+    onSuccess: () => { toast('Đã gửi yêu cầu xác thực'); void qc.invalidateQueries({ queryKey: ['me'] }); },
+    onError: toastError,
   });
   if (!user) return null;
   const uploadAvatar = async (file?: File) => {
@@ -54,10 +59,19 @@ export default function Account() {
             <Field label="Quận / Huyện"><Select value={f.district} onChange={(e) => setF({ ...f, district: e.target.value })}><option value="">Chọn</option>{PROVINCES.find((p) => p.name === f.province)?.districts.map((d) => <option key={d}>{d}</option>)}</Select></Field>
           </div>
           <Toggle checked={f.isShop} onChange={(v) => setF({ ...f, isShop: v })} label="Tôi bán hàng chuyên nghiệp" hint="Tin của bạn sẽ nằm trong mục “Cửa hàng” khi tìm kiếm." />
+          <Toggle checked={f.showPhone} onChange={(v) => setF({ ...f, showPhone: v })} label="Cho xem số điện thoại" hint="Người đã đăng nhập có thể bấm để xem số và gọi cho bạn." />
           <div className="flex items-center gap-3">
             <Button loading={save.isPending} onClick={() => save.mutate()}>Lưu thay đổi</Button>
             {save.error && <span className="text-body-s text-danger-fg">{save.error instanceof ApiError ? save.error.message : 'Lưu thất bại'}</span>}
           </div>
+        </Card>
+        <Card className="flex flex-wrap items-center gap-4 p-6">
+          <span className="flex size-11 items-center justify-center rounded-full bg-info-subtle text-link"><BadgeCheck className="size-6" /></span>
+          <div className="min-w-0 flex-1 basis-60">
+            <h2 className="text-h4">{user.verified ? 'Tài khoản đã xác thực' : 'Xác thực tài khoản'}</h2>
+            <p className="mt-0.5 text-body-s text-fg-2">{user.verified ? 'Tin của bạn có dấu xác thực và nằm trong bộ lọc “Người bán xác thực”.' : 'Cần có số điện thoại, ảnh đại diện và khu vực. Chúng tôi xem hồ sơ và lịch sử giao dịch, không yêu cầu giấy tờ tuỳ thân.'}</p>
+          </div>
+          {!user.verified && <Button variant="outline" disabled={user.verificationPending} loading={verify.isPending} onClick={() => verify.mutate()}>{user.verificationPending ? 'Đang chờ duyệt' : 'Gửi yêu cầu'}</Button>}
         </Card>
         <Card className="space-y-4 p-6">
           <h2 className="text-h3">{user.hasPassword ? 'Đổi mật khẩu' : 'Tạo mật khẩu'}</h2>

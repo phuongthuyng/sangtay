@@ -18,6 +18,10 @@ export interface PublicUser {
   soldCount: number;
   followerCount: number;
   isFollowing: boolean;
+  /** Người đang xem đã chặn người này */
+  isBlocked: boolean;
+  /** Người đã đăng nhập xem được số đầy đủ */
+  showPhone: boolean;
   /** % cuộc trò chuyện người bán có trả lời; null khi chưa có ai nhắn */
   responseRate: number | null;
   /** Đã che bớt, ví dụ "0909 •••• 56" */
@@ -37,6 +41,9 @@ export interface Me {
   verified: boolean;
   isShop: boolean;
   walletBalance: number;
+  role: 'user' | 'admin';
+  showPhone: boolean;
+  verificationPending: boolean;
   joinedAt: string;
   hasPassword: boolean;
   googleLinked: boolean;
@@ -117,6 +124,8 @@ export interface Conversation {
   listing: Pick<ListingCard, 'id' | 'slug' | 'title' | 'price' | 'image' | 'status' | 'negotiable'>;
   other: Pick<PublicUser, 'id' | 'name' | 'avatarUrl' | 'lastActiveAt' | 'verified'>;
   role: 'buyer' | 'seller';
+  /** Người đang xem đã chặn đối phương */
+  blockedByMe: boolean;
   agreedPrice: number | null;
   lastMessage: Pick<Message, 'body' | 'createdAt' | 'senderId'> | null;
   unreadCount: number;
@@ -240,9 +249,64 @@ export interface MyReviews {
   given: (Review & { seller: Pick<PublicUser, 'id' | 'name' | 'avatarUrl'> })[];
 }
 
+/** Giao dịch đã xong nhưng người xem chưa đánh giá đối phương */
+export interface PendingReview {
+  kind: 'order' | 'listing';
+  id: string;
+  title: string;
+  image: string | null;
+  person: Pick<PublicUser, 'id' | 'name' | 'avatarUrl'>;
+}
+
+type Person = Pick<PublicUser, 'id' | 'name' | 'avatarUrl'>;
+
+export interface AdminReport {
+  id: string;
+  reason: string;
+  detail: string | null;
+  createdAt: string;
+  reporter: Person;
+  reported: Person & { reportCount: number };
+  listing: Pick<ListingCard, 'id' | 'slug' | 'title' | 'image' | 'status'> | null;
+}
+
+export interface AdminDispute extends OrderDispute {
+  orderId: string;
+  code: string;
+  title: string;
+  image: string | null;
+  total: number;
+  trackingCode: string | null;
+  buyer: Person;
+  seller: Person;
+}
+
+export interface AdminWithdrawal extends Withdrawal {
+  user: Person;
+}
+
+export interface AdminVerification {
+  user: Person;
+  phone: string | null;
+  email: string | null;
+  joinedAt: string;
+  requestedAt: string;
+  soldCount: number;
+  ratingAvg: number;
+  reportCount: number;
+}
+
+export interface AdminQueue {
+  stats: { users: number; activeListings: number; openOrders: number; heldAmount: number };
+  reports: AdminReport[];
+  disputes: AdminDispute[];
+  withdrawals: AdminWithdrawal[];
+  verifications: AdminVerification[];
+}
+
 export interface AppNotification {
   id: string;
-  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing';
+  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing' | 'account';
   title: string;
   body: string;
   /** Đường dẫn trên web */

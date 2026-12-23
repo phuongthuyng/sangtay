@@ -5,6 +5,7 @@ import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, requireAuth } from '../lib/auth';
+import { assertNotBlocked } from '../lib/blocks';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { hoursFromNow } from '../lib/orders';
 import { iso, isOnSale } from '../lib/queries';
@@ -32,6 +33,7 @@ async function listFor(userId: string, onlyId?: string): Promise<Conversation[]>
     lastBody: sql<string | null>`(select m.body from messages m where m.conversation_id = ${C.id} order by m.created_at desc limit 1)`,
     lastAt: sql<string | null>`(select m.created_at from messages m where m.conversation_id = ${C.id} order by m.created_at desc limit 1)`,
     lastSender: sql<string | null>`(select m.sender_id from messages m where m.conversation_id = ${C.id} order by m.created_at desc limit 1)`,
+    blockedByMe: sql<boolean>`exists(select 1 from blocks b where b.blocker_id = ${userId} and b.blocked_id = ${U.id})`,
     unread: sql<number>`(select count(*)::int from messages m where m.conversation_id = ${C.id} and m.sender_id <> ${userId} and m.read_at is null)`,
   }).from(C)
     .innerJoin(L, eq(L.id, C.listingId))
@@ -43,6 +45,7 @@ async function listFor(userId: string, onlyId?: string): Promise<Conversation[]>
     role: r.buyerId === userId ? 'buyer' : 'seller',
     listing: { id: r.listingId, slug: r.listingSlug, title: r.listingTitle, price: r.listingPrice, image: r.listingImage, status: r.listingStatus, negotiable: r.listingNegotiable },
     other: { id: r.otherId, name: r.otherName, avatarUrl: r.otherAvatar, lastActiveAt: iso(r.otherActive), verified: r.otherVerified },
+    blockedByMe: r.blockedByMe,
     agreedPrice: r.agreedPrice == null ? null : Number(r.agreedPrice),
     lastMessage: r.lastBody && r.lastAt ? { body: r.lastBody, createdAt: iso(r.lastAt), senderId: r.lastSender! } : null,
     unreadCount: Number(r.unread),
@@ -68,6 +71,7 @@ conversationsRouter.post('/', async (req, res) => {
   const [l] = await db.select().from(L).where(eq(L.id, input.listingId));
   if (!l) throw notFound('Tin đăng không tồn tại');
   if (l.sellerId === userId) throw badRequest('Bạn không thể chat với chính mình');
+  await assertNotBlocked(userId, l.sellerId);
   let [c] = await db.select().from(C).where(and(eq(C.listingId, l.id), eq(C.buyerId, userId)));
   if (!c && !isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
   if (!c) [c] = await db.insert(C).values({ listingId: l.id, buyerId: userId, sellerId: l.sellerId }).returning();
@@ -88,6 +92,7 @@ type Extra = Pick<typeof M.$inferInsert, 'type' | 'imageUrl' | 'offerAmount' | '
 
 async function sendMessage(conversationId: string, senderId: string, body: string, extra: Extra = {}) {
   const c = await loadConv(conversationId, senderId);
+  await assertNotBlocked(c.buyerId, c.sellerId);
   const [m] = await db.insert(M).values({ conversationId, senderId, body, ...extra }).returning();
   await db.update(C).set({ updatedAt: new Date() }).where(eq(C.id, conversationId));
   const msg = toMessage(m!);
@@ -131,6 +136,7 @@ conversationsRouter.post('/:id/offers', async (req, res) => {
   if (!l || !isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
   if (!l.negotiable) throw new HttpError(409, 'Người bán không nhận trả giá cho sản phẩm này');
   if (amount > l.price) throw badRequest('Giá đề nghị không được cao hơn giá đăng bán');
+  await assertNotBlocked(c.buyerId, c.sellerId);
   await db.update(M).set({ offerStatus: 'replaced' }).where(and(eq(M.conversationId, c.id), eq(M.offerStatus, 'pending')));
   const msg = await sendMessage(c.id, userId, `Trả giá ${formatPrice(amount)}`, { type: 'offer', offerAmount: amount, offerStatus: 'pending' });
   emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });

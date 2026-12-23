@@ -1,4 +1,4 @@
-import { LISTING_STATUS_LABEL, SHIPPING_FEE, categoryBySlug, conditionLabel, formatPrice, formatPriceShort, timeAgo, type Conversation } from '@sangtay/shared';
+import { LISTING_STATUS_LABEL, SHIPPING_FEE, categoryBySlug, conditionLabel, formatPhone, formatPrice, formatPriceShort, timeAgo, type Conversation } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, BadgeCheck, Calendar, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, Cog, Cpu, Eye, Flag, Fuel, Gauge, HardDrive,
@@ -13,7 +13,7 @@ import { Breadcrumb } from '@/components/nav';
 import { discountPercent, ProductCard } from '@/components/ProductCard';
 import { SoldDialog } from '@/components/SoldDialog';
 import { ReportDialog } from '@/components/ReportDialog';
-import { toast } from '@/components/Toaster';
+import { toast, toastError } from '@/components/Toaster';
 import { Avatar, Badge, Button, Card, EmptyState, SectionHeader, Skeleton, Stars } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -73,7 +73,7 @@ export default function ListingDetail() {
   const follow = useToggleFollow();
   const [selling, setSelling] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const [showPhone, setShowPhone] = useState(false);
+  const phone = useMutation({ mutationFn: (sellerId: string) => api<{ phone: string }>(`/users/${sellerId}/phone`), onError: toastError });
   const loadedId = l?.id;
   useEffect(() => { if (loadedId) recentListings.add(loadedId); }, [loadedId]);
 
@@ -190,8 +190,9 @@ export default function ListingDetail() {
               <>
                 <Button block size="lg" icon={<MessageCircle className="size-5" />} loading={startChat.isPending} onClick={() => requireLogin(() => startChat.mutate({}))}>Chat với người bán</Button>
                 {l.negotiable && l.status === 'active' && <Button block size="lg" variant="secondary" icon={<HandCoins className="size-5" />} onClick={() => requireLogin(() => startChat.mutate({ offer: true }))}>Trả giá</Button>}
-                <Button block size="lg" variant="outline" icon={<Phone className="size-5" />} onClick={() => requireLogin(() => setShowPhone(true))}>Hiện số {l.seller.phoneMasked}</Button>
-                {showPhone && <p className="text-center text-caption text-fg-2">Số điện thoại được ẩn trong bản demo, hãy dùng Chat để liên hệ.</p>}
+                {l.seller.showPhone && (phone.data
+                  ? <a href={`tel:${phone.data.phone}`} className="flex h-12 items-center justify-center gap-2 rounded-md border border-line-strong text-label-l text-fg-brand"><Phone className="size-5" />{formatPhone(phone.data.phone)}</a>
+                  : <Button block size="lg" variant="outline" icon={<Phone className="size-5" />} loading={phone.isPending} onClick={() => requireLogin(() => phone.mutate(l.seller.id))}>Hiện số {l.seller.phoneMasked}</Button>)}
                 <Button block variant="ghost" loading={follow.isPending} icon={l.seller.isFollowing ? <UserCheck className="size-4" /> : <UserPlus className="size-4" />}
                   onClick={() => requireLogin(() => follow.mutate({ id: l.seller.id, on: !l.seller.isFollowing }, { onSuccess: () => toast(l.seller.isFollowing ? 'Đã bỏ theo dõi' : 'Bạn sẽ nhận thông báo khi người bán đăng tin mới') }))}>
                   {l.seller.isFollowing ? 'Đang theo dõi' : 'Theo dõi người bán'}

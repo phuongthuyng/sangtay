@@ -26,6 +26,7 @@ const SellerProfile = lazy(() => import('@/pages/SellerProfile'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const MyReviews = lazy(() => import('@/pages/MyReviews'));
 const AccountLayout = lazy(() => import('@/components/AccountLayout'));
+const Admin = lazy(() => import('@/pages/Admin'));
 const Account = lazy(() => import('@/pages/Account'));
 const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const ForgotPassword = lazy(() => import('@/pages/PasswordReset').then((m) => ({ default: m.ForgotPassword })));
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
           { path: '/tin-da-luu', element: <Saved /> },
           { path: '/danh-gia', element: <MyReviews /> },
           { path: '/thong-bao', element: <Notifications /> },
+          { path: '/quan-tri', element: <Admin /> },
           { path: '/tai-khoan', element: <Account /> },
         ],
       },
