@@ -1,6 +1,6 @@
 import { CATEGORIES, formatPrice } from '@sangtay/shared';
 import {
-  Bell, ChevronDown, Clock, Heart, LayoutGrid, LogOut, Menu, MessageCircle, Moon, Package, Plus, Search, Settings, ShieldCheck, Star, Store, Sun, User,
+  Bell, ChevronDown, Clock, Heart, LayoutGrid, LogOut, Menu, MessageCircle, Moon, Package, PackageSearch, Plus, Search, Settings, ShieldCheck, Star, Store, Sun, User,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -168,7 +168,7 @@ function UserMenu() {
   const items = [
     { to: '/quan-ly-tin', label: 'Quản lý tin đăng', icon: Store },
     { to: '/don-hang', label: 'Đơn mua / bán', icon: Package },
-    { to: '/tin-da-luu', label: 'Tin đã lưu', icon: Heart },
+    { to: '/tin-da-luu', label: 'Đã lưu', icon: Heart },
     { to: '/danh-gia', label: 'Đánh giá của tôi', icon: Star },
     { to: `/nguoi-ban/${user.id}`, label: 'Trang cá nhân', icon: User },
     { to: '/tai-khoan', label: 'Cài đặt tài khoản', icon: Settings },
@@ -258,10 +258,11 @@ export function Header() {
         <div className="container-page flex h-11 items-center gap-7 text-body-s text-fg-2">
           <Link to="/tim-kiem" className="flex shrink-0 items-center gap-2 font-semibold text-fg"><Menu className="size-4" /> Tất cả danh mục</Link>
           <div className="flex flex-1 gap-7 overflow-x-auto scrollbar-none">
-            {CATEGORIES.slice(0, 8).map((c) => (
+            {CATEGORIES.slice(0, 7).map((c) => (
               <Link key={c.slug} to={`/tim-kiem?category=${c.slug}`} className="shrink-0 hover:text-fg-brand">{c.name}</Link>
             ))}
           </div>
+          <Link to="/can-mua" className="flex shrink-0 items-center gap-1.5 font-semibold text-fg-brand"><PackageSearch className="size-4" /> Cần mua</Link>
           <Link to="/an-toan" className="flex shrink-0 items-center gap-1.5 text-success-fg"><ShieldCheck className="size-4" /> Mua bán an toàn</Link>
         </div>
       </nav>

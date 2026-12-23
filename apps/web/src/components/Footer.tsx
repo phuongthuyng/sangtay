@@ -5,7 +5,7 @@ import { Logo } from './Logo';
 const cols = [
   { title: 'Hỗ trợ khách hàng', links: [['Trung tâm trợ giúp', '/tro-giup'], ['An toàn mua bán', '/an-toan'], ['Quy định cần biết', '/quy-che'], ['Liên hệ hỗ trợ', '/tro-giup#lien-he']] },
   { title: 'Về Sang Tay', links: [['Giới thiệu', '/gioi-thieu'], ['Quy chế hoạt động', '/quy-che'], ['Chính sách bảo mật', '/bao-mat']] },
-  { title: 'Dành cho người bán', links: [['Đăng tin miễn phí', '/dang-tin'], ['Đẩy tin & quản lý tin', '/quan-ly-tin'], ['Đánh giá của tôi', '/danh-gia'], ['Kinh nghiệm bán nhanh', '/tro-giup#ban-nhanh']] },
+  { title: 'Dành cho người bán', links: [['Đăng tin miễn phí', '/dang-tin'], ['Đẩy tin & quản lý tin', '/quan-ly-tin'], ['Người mua đang cần gì', '/can-mua'], ['Đánh giá của tôi', '/danh-gia'], ['Kinh nghiệm bán nhanh', '/tro-giup#ban-nhanh']] },
 ] as const;
 
 export function Footer() {

@@ -1,5 +1,5 @@
 import { formatMoney } from '@sangtay/shared';
-import { Bell, ChevronRight, Heart, List, LogOut, Package, Pencil, Settings, ShieldCheck, Star, Truck, User, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, ChevronRight, Heart, List, LogOut, Package, PackageSearch, Pencil, Settings, ShieldCheck, Star, Truck, User, Wallet, type LucideIcon } from 'lucide-react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -51,7 +51,8 @@ export default function AccountLayout() {
     { to: '/don-hang', label: 'Đơn mua', icon: Package, count: buying },
     { to: '/don-hang?loai=ban', label: 'Đơn bán', icon: Truck, count: selling },
     { to: '/vi', label: 'Ví Sang Tay', icon: Wallet, note: formatMoney(user.walletBalance) },
-    { to: '/tin-da-luu', label: 'Tin đã lưu', icon: Heart },
+    { to: '/tin-da-luu', label: 'Đã lưu', icon: Heart },
+    { to: '/can-mua?mine=true', label: 'Tin cần mua', icon: PackageSearch },
     { to: '/thong-bao', label: 'Thông báo', icon: Bell, count: unread },
     { to: '/danh-gia', label: 'Đánh giá của tôi', icon: Star },
     { to: `/nguoi-ban/${user.id}`, label: 'Trang cá nhân', icon: User },

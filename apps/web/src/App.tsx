@@ -26,6 +26,7 @@ const SellerProfile = lazy(() => import('@/pages/SellerProfile'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const MyReviews = lazy(() => import('@/pages/MyReviews'));
 const AccountLayout = lazy(() => import('@/components/AccountLayout'));
+const Wanted = lazy(() => import('@/pages/Wanted'));
 const Admin = lazy(() => import('@/pages/Admin'));
 const Account = lazy(() => import('@/pages/Account'));
 const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
@@ -63,6 +64,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Home /> },
       { path: '/tim-kiem', element: <Search /> },
       { path: '/tin/:slugId', element: <ListingDetail /> },
+      { path: '/can-mua', element: <Wanted /> },
       { path: '/nguoi-ban/:id', element: <SellerProfile /> },
       { path: '/dang-nhap', element: <Auth mode="login" /> },
       { path: '/dang-ky', element: <Auth mode="register" /> },

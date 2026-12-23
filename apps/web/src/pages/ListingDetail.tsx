@@ -11,6 +11,7 @@ import { ListingMap } from '@/components/ListingMap';
 import { Media } from '@/components/Media';
 import { Breadcrumb } from '@/components/nav';
 import { discountPercent, ProductCard } from '@/components/ProductCard';
+import { Questions } from '@/components/Questions';
 import { SoldDialog } from '@/components/SoldDialog';
 import { ReportDialog } from '@/components/ReportDialog';
 import { toast, toastError } from '@/components/Toaster';
@@ -148,6 +149,7 @@ export default function ListingDetail() {
               <div><p className="font-semibold text-warning-fg">Lưu ý an toàn</p><p className="text-fg-2">Không đặt cọc, chuyển khoản trước khi xem hàng. Kiểm tra kỹ sản phẩm trước khi thanh toán. Báo cáo ngay nếu thấy dấu hiệu lừa đảo.</p></div>
             </div>
           </Card>
+          <Questions listingId={l.id} isOwner={isOwner} open={l.status === 'active'} viewerId={user?.id} requireLogin={requireLogin} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-32 lg:self-start">

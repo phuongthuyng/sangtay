@@ -93,17 +93,17 @@ function Queue({ q }: { q: AdminQueue }) {
             </>
           }>
             {r.listing && <p>Tin: <Link to={listingHref(r.listing)} className="font-semibold text-link hover:underline">{r.listing.title}</Link></p>}
-            <p>Bị tố cáo: <PersonLink p={r.reported} /> {r.reported.reportCount > 1 && <Badge tone="danger">{r.reported.reportCount} lần</Badge>}</p>
-            <p>Người gửi: <PersonLink p={r.reporter} /></p>
+            <p className="flex flex-wrap items-center gap-1.5">Bị tố cáo: <PersonLink p={r.reported} /> {r.reported.reportCount > 1 && <Badge tone="danger">{r.reported.reportCount} lần</Badge>}</p>
+            <p className="flex flex-wrap items-center gap-1.5">Người gửi: <PersonLink p={r.reporter} /></p>
             {r.detail && <p className="rounded-md bg-subtle p-3">{r.detail}</p>}
           </Item>
         ))}
         {tab === 'disputes' && q.disputes.map((d) => (
           <Item key={d.orderId} title={`${d.title} · ${formatMoney(d.total)}`} at={d.createdAt} actions={<Button size="sm" onClick={() => setDeciding(d)}>Phân xử</Button>}>
-            <p>Người mua <PersonLink p={d.buyer} />: <b>{reasonLabel(d.reason)}</b></p>
+            <p className="flex flex-wrap items-center gap-1.5">Người mua <PersonLink p={d.buyer} />: <b>{reasonLabel(d.reason)}</b></p>
             <p className="rounded-md bg-subtle p-3">{d.detail}</p>
             {d.images.length > 0 && <div className="flex gap-2">{d.images.map((u) => <a key={u} href={img(u) ?? undefined} target="_blank" rel="noreferrer"><img src={img(u) ?? undefined} alt="Ảnh người mua gửi" className="size-20 rounded-md object-cover" /></a>)}</div>}
-            <p>Người bán <PersonLink p={d.seller} />{d.trackingCode && ` · Mã vận đơn ${d.trackingCode}`}</p>
+            <p className="flex flex-wrap items-center gap-1.5">Người bán <PersonLink p={d.seller} />{d.trackingCode && ` · Mã vận đơn ${d.trackingCode}`}</p>
             <p className="rounded-md bg-subtle p-3">{d.sellerReply ?? 'Không trả lời trong thời hạn'}</p>
           </Item>
         ))}

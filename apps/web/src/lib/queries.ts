@@ -1,12 +1,11 @@
 import type {
-  AppNotification, PendingReview, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, Category, SearchFacets, Voucher, Wallet,
+  AppNotification, HomeData, ListingQuestion, PendingReview, SavedSearch, WantedPost, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, SearchFacets, Voucher, Wallet,
 } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { toast, toastError } from '@/components/Toaster';
 import { useAuth } from './auth';
 
-export type HomeData = { priority: ListingCard[]; latest: ListingCard[]; nearby: ListingCard[]; categories: (Category & { count: number })[] };
 export type MyListing = ListingCard & { expiresAt: string; chatCount: number; favoriteCount: number };
 
 export const useHome = (pos?: { lat: number; lng: number } | null) =>
@@ -122,6 +121,14 @@ export function useToggleBlock() {
     onError: toastError,
   });
 }
+export function useSavedSearches() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['saved-searches'], queryFn: () => api<SavedSearch[]>('/me/saved-searches'), enabled: Boolean(token) });
+}
+export const useQuestions = (listingId: string) =>
+  useQuery({ queryKey: ['questions', listingId], queryFn: () => api<ListingQuestion[]>(`/listings/${listingId}/questions`) });
+export const useWanted = (params: Record<string, string | undefined>) =>
+  useQuery({ queryKey: ['wanted', params], queryFn: () => api<Paginated<WantedPost>>('/wanted', { query: params }), placeholderData: (prev) => prev });
 export function useWallet() {
   const { token } = useAuth();
   return useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet'), enabled: Boolean(token) });

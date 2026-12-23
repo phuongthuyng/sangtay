@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Breadcrumb, Pagination } from '@/components/nav';
 import { ProductCard, ProductGridSkeleton } from '@/components/ProductCard';
+import { SaveSearchButton } from '@/components/SaveSearchButton';
 import { Button, Chip, EmptyState, Radio, Select, Toggle } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { usePosition } from '@/lib/geo';
@@ -135,6 +136,7 @@ function Filters({ params, set, clear, facets, total, onDone }: { params: URLSea
         </FilterSection>
       )}
       <FilterSection title="Tuỳ chọn khác">
+        <Toggle leading label="Đang giảm giá" {...flag('discount')} />
         <Toggle leading label="Còn bảo hành" {...flag('warranty')} />
         <Toggle leading label="Người bán xác thực" {...flag('verified')} />
         <Toggle leading label="Hỗ trợ giao hàng" {...flag('shipping')} />
@@ -195,6 +197,7 @@ export default function Search() {
   if (params.get('warranty')) active.push(['Còn bảo hành', { warranty: undefined }]);
   if (params.get('verified')) active.push(['Người bán xác thực', { verified: undefined }]);
   if (params.get('shipping')) active.push(['Hỗ trợ giao hàng', { shipping: undefined }]);
+  if (params.get('discount')) active.push(['Đang giảm giá', { discount: undefined }]);
   if (params.get('radiusKm')) active.push([`Trong ${params.get('radiusKm')} km`, { radiusKm: undefined }]);
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [page]);
@@ -208,7 +211,8 @@ export default function Search() {
       <Breadcrumb items={[{ label: 'Trang chủ', to: '/' }, ...(cat ? [{ label: cat.name, to: q ? `/tim-kiem?category=${cat.slug}` : undefined }] : []), ...(q ? [{ label: `Kết quả cho "${q}"` }] : cat ? [] : [{ label: 'Tất cả tin đăng' }])]} />
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-h2 sm:text-h1">{cat?.name ?? (q ? 'Kết quả cho' : 'Tất cả tin đăng')}{q && ` "${q}"`}{province && ` tại ${province}`}</h1>
-        <p className="text-fg-2">{isLoading ? 'Đang tìm…' : `${data?.total ?? 0} tin đăng`}</p>
+        <p className="flex-1 text-fg-2">{isLoading ? 'Đang tìm…' : `${data?.total ?? 0} tin đăng`}</p>
+        <SaveSearchButton params={query} name={[q ? `“${q}”` : cat?.name ?? 'Tất cả tin', ...active.map(([label]) => label)].join(' · ').slice(0, 120)} />
       </div>
       <div className="mt-5 grid gap-6 lg:grid-cols-[272px_1fr]">
         <aside className="hidden self-start overflow-hidden rounded-lg border border-line bg-surface lg:block">{filters(() => window.scrollTo({ top: 0, behavior: 'smooth' }))}</aside>
