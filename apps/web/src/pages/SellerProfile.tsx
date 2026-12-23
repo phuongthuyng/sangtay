@@ -1,18 +1,24 @@
 import { formatDate, timeAgo } from '@sangtay/shared';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, CalendarDays, MapPin, Star, Store } from 'lucide-react';
+import { BadgeCheck, CalendarDays, MapPin, Star, Store, UserCheck, UserPlus } from 'lucide-react';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { ProductGrid, ProductGridSkeleton } from '@/components/ProductCard';
-import { Avatar, Card, EmptyState, Skeleton, Stars } from '@/components/ui';
+import { ReviewCard } from '@/components/ReviewCard';
+import { toast } from '@/components/Toaster';
+import { Avatar, Badge, Button, Card, EmptyState, Skeleton, Stars } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
-import { useReviews, useUser } from '@/lib/queries';
+import { useReviews, useToggleFollow, useUser } from '@/lib/queries';
 import type { ListingCard, Paginated } from '@sangtay/shared';
 
 export default function SellerProfile() {
   const { id } = useParams();
   const user = useUser(id);
+  const me = useAuth().user;
+  const nav = useNavigate();
+  const follow = useToggleFollow();
   const reviews = useReviews(id);
   const listings = useQuery({ queryKey: ['listings', { sellerId: id }], queryFn: () => api<Paginated<ListingCard>>('/listings', { query: { sellerId: id, pageSize: 60 } }), enabled: Boolean(id) });
   const [tab, setTab] = useState<'listings' | 'reviews'>('listings');
@@ -22,11 +28,11 @@ export default function SellerProfile() {
   return (
     <div className="container-page py-6">
       <Card className="overflow-hidden">
-        <div className="h-28 bg-gradient-to-r from-[#ff7a38] to-[#e8430a]" />
-        <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end">
-          <Avatar name={u.name} src={u.avatarUrl} size="xl" className="-mt-10 ring-4 ring-surface" />
-          <div className="flex-1 space-y-1">
-            <h1 className="flex items-center gap-2 text-h2">{u.name}{u.verified && <BadgeCheck className="size-5 text-link" />}</h1>
+        <div className="h-24 bg-gradient-to-r from-brand-subtle to-[#ffc7a3] md:h-32 dark:to-[#7a3110]" />
+        <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row">
+          <Avatar name={u.name} src={u.avatarUrl} size="xl" className="-mt-10 shrink-0 ring-4 ring-surface" />
+          <div className="flex-1 space-y-1 sm:pt-4">
+            <h1 className="flex items-center gap-2 text-h2">{u.name}{u.verified && <BadgeCheck className="size-5 text-link" aria-label="Đã xác thực" />}{u.isShop && <Badge tone="brand-subtle">Cửa hàng</Badge>}</h1>
             <p className="flex items-center gap-2 text-body-s text-fg-2"><Stars value={u.ratingAvg} /> {u.ratingAvg || '—'} · {u.ratingCount} đánh giá</p>
             <p className="flex flex-wrap gap-x-4 text-caption text-fg-3">
               {u.province && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{u.district}, {u.province}</span>}
@@ -35,9 +41,16 @@ export default function SellerProfile() {
             </p>
             {u.bio && <p className="pt-1 text-body-s">{u.bio}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <div className="rounded-md bg-subtle px-5 py-2"><p className="text-h3">{u.activeListingCount}</p><p className="text-caption text-fg-3">Đang bán</p></div>
-            <div className="rounded-md bg-subtle px-5 py-2"><p className="text-h3">{u.soldCount}</p><p className="text-caption text-fg-3">Đã bán</p></div>
+          <div className="flex flex-wrap items-center gap-6 sm:pt-4">
+            <dl className="flex gap-6 text-center">
+              {[[u.activeListingCount, 'Đang bán'], [u.soldCount, 'Đã bán'], [u.followerCount, 'Người theo dõi']].map(([v, k]) => <div key={k} className="flex flex-col-reverse"><dt className="text-caption text-fg-2">{k}</dt><dd className="text-h3">{v}</dd></div>)}
+            </dl>
+            {me?.id !== u.id && (
+              <Button variant={u.isFollowing ? 'outline' : 'primary'} loading={follow.isPending} icon={u.isFollowing ? <UserCheck className="size-4" /> : <UserPlus className="size-4" />}
+                onClick={() => (me ? follow.mutate({ id: u.id, on: !u.isFollowing }, { onSuccess: () => toast(u.isFollowing ? 'Đã bỏ theo dõi' : 'Bạn sẽ nhận thông báo khi có tin mới') }) : nav('/dang-nhap', { state: { from: location.pathname } }))}>
+                {u.isFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+              </Button>
+            )}
           </div>
         </div>
       </Card>
@@ -51,17 +64,7 @@ export default function SellerProfile() {
       ) : (
         <div className="space-y-3">
           {!reviews.data?.length && <EmptyState icon={<Star className="size-7" />} title="Chưa có đánh giá" />}
-          {reviews.data?.map((r) => (
-            <Card key={r.id} className="flex gap-3 p-4">
-              <Avatar name={r.reviewer.name} src={r.reviewer.avatarUrl} />
-              <div className="space-y-1">
-                <p className="text-label-m">{r.reviewer.name} <span className="ml-2 text-caption font-normal text-fg-3">{timeAgo(r.createdAt)}</span></p>
-                <Stars value={r.rating} size={12} />
-                {r.comment && <p className="text-body-s">{r.comment}</p>}
-                {r.listingTitle && <p className="text-caption text-fg-3">Sản phẩm: {r.listingTitle}</p>}
-              </div>
-            </Card>
-          ))}
+          {reviews.data?.map((r) => <ReviewCard key={r.id} r={r} person={r.reviewer} />)}
         </div>
       )}
     </div>

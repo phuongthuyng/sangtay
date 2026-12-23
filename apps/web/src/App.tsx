@@ -4,6 +4,7 @@ import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { MobileNav } from '@/components/MobileNav';
 import { RequireAuth } from '@/components/nav';
+import { Toaster } from '@/components/Toaster';
 import { Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useRealtime } from '@/lib/socket';
@@ -21,6 +22,9 @@ const OrderSuccess = lazy(() => import('@/pages/OrderSuccess'));
 const Orders = lazy(() => import('@/pages/Orders'));
 const Saved = lazy(() => import('@/pages/Saved'));
 const SellerProfile = lazy(() => import('@/pages/SellerProfile'));
+const Notifications = lazy(() => import('@/pages/Notifications'));
+const MyReviews = lazy(() => import('@/pages/MyReviews'));
+const AccountLayout = lazy(() => import('@/components/AccountLayout'));
 const Account = lazy(() => import('@/pages/Account'));
 const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const ForgotPassword = lazy(() => import('@/pages/PasswordReset').then((m) => ({ default: m.ForgotPassword })));
@@ -30,17 +34,19 @@ function Layout() {
   const { token } = useAuth();
   useRealtime(token);
   const loc = useLocation();
-  const bare = loc.pathname.startsWith('/dang-nhap') || loc.pathname.startsWith('/dang-ky') || loc.pathname.startsWith('/chat');
+  const authPage = loc.pathname === '/dang-nhap' || loc.pathname === '/dang-ky';
+  const noFooter = authPage || loc.pathname.startsWith('/chat') || loc.pathname.startsWith('/dang-tin');
   return (
     <div className="flex min-h-screen flex-col pb-16 md:pb-0">
-      <Header />
+      {!authPage && <Header />}
       <main className="flex-1">
         <Suspense fallback={<div className="flex justify-center py-24"><Spinner /></div>}>
           <Outlet />
         </Suspense>
       </main>
-      {!bare && <Footer />}
+      {!noFooter && <Footer />}
       <MobileNav />
+      <Toaster />
       <ScrollRestoration />
     </div>
   );
@@ -62,15 +68,22 @@ export const router = createBrowserRouter([
       { path: '/dang-tin/:id', element: authed(<PostListing />) },
       { path: '/chat', element: authed(<Chat />) },
       { path: '/chat/:id', element: authed(<Chat />) },
-      { path: '/quan-ly-tin', element: authed(<MyListings />) },
       { path: '/thanh-toan/:listingId', element: authed(<Checkout />) },
       { path: '/dat-hang-thanh-cong/:id', element: authed(<OrderSuccess />) },
-      { path: '/don-hang', element: authed(<Orders />) },
+      {
+        element: authed(<AccountLayout />),
+        children: [
+          { path: '/quan-ly-tin', element: <MyListings /> },
+          { path: '/don-hang', element: <Orders /> },
+          { path: '/tin-da-luu', element: <Saved /> },
+          { path: '/danh-gia', element: <MyReviews /> },
+          { path: '/thong-bao', element: <Notifications /> },
+          { path: '/tai-khoan', element: <Account /> },
+        ],
+      },
       { path: '/don-hang/:id', element: authed(<OrderDetail />) },
       { path: '/quen-mat-khau', element: <ForgotPassword /> },
       { path: '/dat-lai-mat-khau', element: <ResetPassword /> },
-      { path: '/tin-da-luu', element: authed(<Saved />) },
-      { path: '/tai-khoan', element: authed(<Account />) },
       { path: '/an-toan', element: <Safety /> },
       { path: '/tro-giup', element: <Help /> },
       { path: '/gioi-thieu', element: <About /> },

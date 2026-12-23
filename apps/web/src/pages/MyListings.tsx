@@ -1,106 +1,140 @@
-import { LISTING_STATUS_LABEL, formatPrice } from '@sangtay/shared';
+import { LISTING_STATUS_LABEL, categoryBySlug, formatPrice, formatTime, timeAgo } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Heart, MessageCircle, MoreHorizontal, Pencil, Plus, RefreshCw, Store, Trash2, CheckCircle2 } from 'lucide-react';
+import { Check, Clock, Eye, EyeOff, Heart, MessageCircle, MoreHorizontal, Pencil, Plus, Store, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Media } from '@/components/Media';
-import { PageTitle } from '@/components/nav';
 import { listingHref } from '@/components/ProductCard';
-import { Avatar, Badge, Button, Card, EmptyState, Spinner } from '@/components/ui';
+import { toast, toastError } from '@/components/Toaster';
+import { Badge, Button, Card, EmptyState, Modal, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
+import { clearDraft, readDraft, type Draft } from '@/lib/draft';
 import { useMyListings, useMyStats, type MyListing } from '@/lib/queries';
 
-const TABS = [['active', 'Đang hiển thị'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn']] as const;
+const TABS = [['active', 'Đang hiển thị'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn'], ['draft', 'Tin nháp']] as const;
 type Tab = (typeof TABS)[number][0];
+type ListedTab = Exclude<Tab, 'draft'>;
 
-function Row({ l, tab }: { l: MyListing; tab: Tab }) {
+function Row({ l, tab }: { l: MyListing; tab: ListedTab }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [menu, setMenu] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const act = useMutation({
-    mutationFn: ({ path, method = 'POST', body }: { path: string; method?: string; body?: unknown }) => api(`/listings/${l.id}${path}`, { method, body }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['my-listings'] }),
+    mutationFn: ({ path, method = 'POST', body }: { path: string; method?: string; body?: unknown; done: string }) => api(`/listings/${l.id}${path}`, { method, body }),
+    onSuccess: (_r, v) => { toast(v.done); setDeleting(false); void qc.invalidateQueries(); },
+    onError: toastError,
   });
+  const setStatus = (status: string, done: string) => { setMenu(false); act.mutate({ path: '/status', method: 'PATCH', body: { status }, done }); };
   const daysLeft = Math.ceil((new Date(l.expiresAt).getTime() - Date.now()) / 864e5);
+  const menuItem = 'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left hover:bg-subtle';
   return (
-    <div className="flex gap-4 p-4">
-      <Link to={listingHref(l)} className="shrink-0"><Media src={l.image} category={l.category} alt={l.title} className="size-24 rounded-md sm:size-28" /></Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-start gap-2">
-          <Link to={listingHref(l)} className="line-clamp-2 flex-1 text-label-l hover:underline">{l.title}</Link>
-          <div className="relative">
-            <button onClick={() => setMenu((m) => !m)} className="flex size-8 items-center justify-center rounded-full hover:bg-subtle" aria-label="Thêm thao tác"><MoreHorizontal className="size-4" /></button>
-            {menu && (
-              <div className="absolute right-0 top-9 z-20 w-48 rounded-md border border-line bg-surface p-1 shadow-lg" onMouseLeave={() => setMenu(false)}>
-                {tab === 'active' && <button className="flex w-full items-center gap-2 rounded-sm px-3 py-2 hover:bg-subtle" onClick={() => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'hidden' } })}><EyeOff className="size-4" />Ẩn tin</button>}
-                {tab === 'hidden' && <button className="flex w-full items-center gap-2 rounded-sm px-3 py-2 hover:bg-subtle" onClick={() => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'active' } })}><Eye className="size-4" />Hiện lại</button>}
-                {tab !== 'sold' && <button className="flex w-full items-center gap-2 rounded-sm px-3 py-2 hover:bg-subtle" onClick={() => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'sold' } })}><CheckCircle2 className="size-4" />Đã bán</button>}
-                <button className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-danger-fg hover:bg-danger-subtle" onClick={() => confirm('Xoá tin này?') && act.mutate({ path: '', method: 'DELETE' })}><Trash2 className="size-4" />Xoá tin</button>
-              </div>
-            )}
-          </div>
-        </div>
-        <p className="text-price-s text-price">{formatPrice(l.price)}</p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-3">
-          <span className="flex items-center gap-1"><Eye className="size-3.5" />{l.views} lượt xem</span>
-          <span className="flex items-center gap-1"><Heart className="size-3.5" />{l.favoriteCount} lưu</span>
-          <span className="flex items-center gap-1"><MessageCircle className="size-3.5" />{l.chatCount} chat</span>
-          {tab === 'active' && <span className={cn(daysLeft <= 7 && 'font-semibold text-warning-fg')}>Còn {daysLeft} ngày</span>}
-        </div>
-        <div className="mt-auto flex flex-wrap gap-2 pt-2">
-          {tab !== 'sold' && <Button size="sm" variant="outline" icon={<Pencil className="size-3.5" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa tin</Button>}
-          {(tab === 'active' || tab === 'expired') && <Button size="sm" variant="secondary" loading={act.isPending} icon={<RefreshCw className="size-3.5" />} onClick={() => act.mutate({ path: '/renew' })}>{tab === 'expired' ? 'Gia hạn tin' : 'Đẩy tin lên đầu'}</Button>}
+    <Card className="flex flex-wrap items-center gap-4 p-4">
+      <Link to={listingHref(l)} className="shrink-0"><Media src={l.image} category={l.category} alt={l.title} className="size-24 rounded-md" /></Link>
+      <div className="min-w-0 flex-1 basis-48 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={listingHref(l)} className="line-clamp-2 text-label-l hover:underline">{l.title}</Link>
           {l.isPriority && <Badge tone="brand">Tin ưu tiên</Badge>}
         </div>
+        <p className="text-price-s text-price">{formatPrice(l.price)}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-2">
+          <span className="flex items-center gap-1.5"><Eye className="size-4" />{l.views.toLocaleString('vi-VN')} lượt xem</span>
+          <span className="flex items-center gap-1.5"><MessageCircle className="size-4" />{l.chatCount} chat</span>
+          <span className="flex items-center gap-1.5"><Heart className="size-4" />{l.favoriteCount} lượt lưu</span>
+          {tab === 'active' && <span className={cn('flex items-center gap-1.5', daysLeft <= 7 && 'text-danger-fg')}><Clock className="size-4" />Hết hạn sau {daysLeft} ngày</span>}
+        </div>
       </div>
-    </div>
+      <div className="flex w-full items-center gap-2 sm:w-auto">
+        {(tab === 'active' || tab === 'expired') && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending} icon={<Zap className="size-4" />} onClick={() => act.mutate({ path: '/renew', done: tab === 'expired' ? 'Đã gia hạn 60 ngày' : 'Tin đã lên đầu danh mục' })}>{tab === 'expired' ? 'Gia hạn' : 'Đẩy tin'}</Button>}
+        {tab === 'hidden' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending} icon={<Eye className="size-4" />} onClick={() => setStatus('active', 'Tin đã hiển thị lại')}>Hiện lại</Button>}
+        {tab !== 'sold' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa</Button>}
+        {tab !== 'sold' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" disabled={act.isPending} icon={<Check className="size-4" />} onClick={() => setStatus('sold', 'Đã chuyển sang mục Đã bán')}>Đã bán</Button>}
+        <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
+          <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} className="flex size-9 items-center justify-center rounded-full hover:bg-subtle" aria-label="Thêm thao tác"><MoreHorizontal className="size-5" /></button>
+          {menu && (
+            <div className="absolute right-0 top-10 z-20 w-48 rounded-lg border border-line bg-surface p-1.5 shadow-lg">
+              <Link to={listingHref(l)} className={menuItem}><Store className="size-4" />Xem tin</Link>
+              {tab === 'active' && <button type="button" className={menuItem} onClick={() => setStatus('hidden', 'Đã ẩn tin')}><EyeOff className="size-4" />Ẩn tin</button>}
+              <button type="button" className={cn(menuItem, 'text-danger-fg hover:bg-danger-subtle')} onClick={() => { setMenu(false); setDeleting(true); }}><Trash2 className="size-4" />Xoá tin</button>
+            </div>
+          )}
+        </div>
+      </div>
+      {deleting && (
+        <Modal title="Xoá tin đăng?" onClose={() => setDeleting(false)}>
+          <p className="text-fg-2">Tin “{l.title}” sẽ bị xoá và không khôi phục được.</p>
+          <div className="mt-5 flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setDeleting(false)}>Giữ lại</Button>
+            <Button variant="danger" loading={act.isPending} onClick={() => act.mutate({ path: '', method: 'DELETE', done: 'Đã xoá tin' })}>Xoá tin</Button>
+          </div>
+        </Modal>
+      )}
+    </Card>
+  );
+}
+
+function DraftRow({ draft, onDelete }: { draft: Draft; onDelete: () => void }) {
+  const nav = useNavigate();
+  const { form, savedAt } = draft;
+  return (
+    <Card className="flex flex-wrap items-center gap-4 p-4">
+      <Media src={form.images[0]} category={form.category || 'dien-thoai'} alt="" className="size-24 rounded-md" />
+      <div className="min-w-0 flex-1 basis-48 space-y-1">
+        <p className="text-label-l">{form.title || 'Tin chưa có tiêu đề'}</p>
+        <p className="text-body-s text-fg-2">{categoryBySlug(form.category)?.name ?? 'Chưa chọn danh mục'}{form.price && ` · ${formatPrice(Number(form.price))}`}</p>
+        <p className="text-caption text-fg-3">Lưu lúc {formatTime(savedAt)}, {timeAgo(savedAt).toLowerCase()} trên trình duyệt này</p>
+      </div>
+      <Button size="sm" className="h-9" icon={<Pencil className="size-4" />} onClick={() => nav('/dang-tin')}>Viết tiếp</Button>
+      <Button size="sm" className="h-9" variant="outline" icon={<Trash2 className="size-4" />} onClick={onDelete}>Xoá nháp</Button>
+    </Card>
   );
 }
 
 export default function MyListings() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>('active');
-  const stats = useMyStats();
-  const { data, isLoading } = useMyListings(tab);
+  const qc = useQueryClient();
   const nav = useNavigate();
-  if (!user) return null;
+  const [tab, setTab] = useState<Tab>('active');
+  const [draft, setDraft] = useState(() => readDraft(user!.id));
+  const stats = useMyStats();
+  const listed: ListedTab = tab === 'draft' ? 'active' : tab;
+  const { data, isLoading } = useMyListings(listed);
+  const active = useMyListings('active').data ?? [];
+  const boostAll = useMutation({
+    mutationFn: () => Promise.all(active.map((l) => api(`/listings/${l.id}/renew`, { method: 'POST' }))),
+    onSuccess: () => { toast(`Đã đẩy ${active.length} tin lên đầu`); void qc.invalidateQueries(); },
+    onError: toastError,
+  });
+  const count = (k: Tab) => (k === 'draft' ? (draft ? 1 : 0) : stats.data?.[k] ?? 0);
+
   return (
-    <div className="container-page py-6">
-      <PageTitle action={<Button icon={<Plus className="size-4" />} onClick={() => nav('/dang-tin')}>Đăng tin mới</Button>}>Quản lý tin đăng</PageTitle>
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        <Card className="space-y-4 self-start p-5">
-          <div className="flex items-center gap-3">
-            <Avatar name={user.name} src={user.avatarUrl} size="lg" />
-            <div><p className="text-label-l">{user.name}</p><Link to={`/nguoi-ban/${user.id}`} className="text-caption text-link">Xem trang cá nhân</Link></div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-md bg-subtle p-3"><p className="text-h3">{stats.data?.active ?? '–'}</p><p className="text-caption text-fg-3">Đang hiển thị</p></div>
-            <div className="rounded-md bg-subtle p-3"><p className="text-h3">{stats.data?.totalViews.toLocaleString('vi-VN') ?? '–'}</p><p className="text-caption text-fg-3">Lượt xem</p></div>
-          </div>
-          <div className="rounded-md bg-brand-subtle p-4 text-body-s">
-            <p className="font-semibold text-fg-brand">Ví Sang Tay</p>
-            <p className="text-h3">{user.walletBalance.toLocaleString('vi-VN')} đ</p>
-            <Link to="/don-hang" className="text-caption text-link">Xem đơn mua / bán →</Link>
-          </div>
-        </Card>
-        <Card className="min-w-0">
-          <div className="flex gap-1 overflow-x-auto border-b border-line px-2 scrollbar-none">
-            {TABS.map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={cn('relative shrink-0 px-4 py-3.5 text-label-m', tab === k ? 'text-fg-brand' : 'text-fg-2 hover:text-fg')}>
-                {l} <span className={cn('ml-1 rounded-full px-1.5 text-caption', tab === k ? 'bg-brand text-white' : 'bg-subtle')}>{stats.data?.[k] ?? 0}</span>
-                {tab === k && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-brand" />}
-              </button>
-            ))}
-          </div>
-          {isLoading ? <div className="flex justify-center py-12"><Spinner /></div> : !data?.length ? (
-            <EmptyState icon={<Store className="size-7" />} title={`Không có tin ${LISTING_STATUS_LABEL[tab === 'expired' ? 'expired' : tab].toLowerCase()}`} desc="Đăng bán món đồ bạn không dùng nữa — miễn phí và chỉ mất 60 giây." action={<Button onClick={() => nav('/dang-tin')}>Đăng tin ngay</Button>} />
-          ) : (
-            <div className="divide-y divide-line">{data.map((l) => <Row key={l.id} l={l} tab={tab} />)}</div>
-          )}
-        </Card>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4 rounded-lg bg-[#141925] p-5 text-white">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-[#141925]"><Zap className="size-6" /></span>
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="text-label-l">Tin của bạn đang bị trôi xuống?</p>
+          <p className="text-body-s text-white/70">Đẩy tin để hiện lại ở đầu danh mục và gia hạn thêm 60 ngày, miễn phí.</p>
+        </div>
+        <Button size="lg" disabled={!active.length} loading={boostAll.isPending} onClick={() => boostAll.mutate()}>Đẩy tất cả tin</Button>
       </div>
+      <div className="flex items-end gap-4 border-b border-line">
+        <div className="flex min-w-0 flex-1 gap-6 overflow-x-auto scrollbar-none" role="tablist">
+          {TABS.map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('flex shrink-0 items-center gap-1.5 border-b-[3px] py-3 text-label-m', tab === k ? 'border-brand text-fg-brand' : 'border-transparent text-fg-2 hover:text-fg')}>
+              {l} <span className={cn('rounded-full px-1.5 text-label-s', tab === k ? 'bg-brand text-white' : 'bg-muted/60')}>{count(k)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mb-2 hidden sm:block"><Button size="sm" className="h-9" icon={<Plus className="size-4" />} onClick={() => nav('/dang-tin')}>Đăng tin mới</Button></div>
+      </div>
+      {tab === 'draft' ? (
+        draft ? <DraftRow draft={draft} onDelete={() => { clearDraft(user!.id); setDraft(null); }} />
+          : <Card><EmptyState icon={<Pencil className="size-7" />} title="Không có tin nháp" desc="Tin đang soạn dở được tự động lưu trên trình duyệt này." /></Card>
+      ) : isLoading ? <div className="flex justify-center py-12"><Spinner /></div> : !data?.length ? (
+        <Card><EmptyState icon={<Store className="size-7" />} title={`Không có tin ${LISTING_STATUS_LABEL[tab].toLowerCase()}`} desc={tab === 'active' ? 'Đăng bán món đồ bạn không dùng nữa, miễn phí và chỉ mất 60 giây.' : undefined} action={tab === 'active' && <Button onClick={() => nav('/dang-tin')}>Đăng tin ngay</Button>} /></Card>
+      ) : data.map((l) => <Row key={l.id} l={l} tab={tab} />)}
     </div>
   );
 }
