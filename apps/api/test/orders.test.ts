@@ -176,7 +176,8 @@ describe('Khiếu nại', () => {
     expect(r.body).toMatchObject({ status: 'disputed', deadlineAt: null, dispute: { status: 'escalated' } });
     expect((await post('hung', `/orders/${o.id}/dispute/reply`, { accept: true })).status).toBe(409);
     const before = (await wallet('hung')).balance;
-    await resolveDispute(o.id, { refund: false });
+    await expect(resolveDispute(o.id, { adminId: userIds.hung!, refund: false })).rejects.toThrow('tự phân xử');
+    await resolveDispute(o.id, { adminId: userIds.anh!, refund: false });
     expect((await wallet('hung')).balance).toBe(before + o.amount + o.shippingFee);
   });
 

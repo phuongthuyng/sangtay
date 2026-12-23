@@ -162,8 +162,11 @@ export async function withdrawDispute(id: string, userId: string) {
   void notifyOrder(id, 'completed');
 }
 
-export async function resolveDispute(id: string, p: { refund: boolean; note?: string }) {
-  await change(id, { from: ['disputed'] }, (tx, o) => settleDispute(tx, o, p.refund ? 'refunded' : 'released', 'admin', p.note));
+export async function resolveDispute(id: string, p: { adminId: string; refund: boolean; note?: string }) {
+  await change(id, { from: ['disputed'] }, (tx, o) => {
+    if (o.buyerId === p.adminId || o.sellerId === p.adminId) throw new HttpError(403, 'Không thể tự phân xử đơn hàng của mình');
+    return settleDispute(tx, o, p.refund ? 'refunded' : 'released', 'admin', p.note);
+  });
   void notifyOrder(id, p.refund ? 'refunded' : 'completed');
 }
 

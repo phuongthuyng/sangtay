@@ -23,7 +23,8 @@ const uuidParam = (req: Parameters<typeof param>[0]) => {
 const Buyer = alias(U, 'buyer');
 const Seller = alias(U, 'seller');
 const person = (t: typeof U | typeof Buyer | typeof Seller) => ({ id: t.id, name: t.name, avatarUrl: t.avatarUrl });
-const reportCount = sql<number>`(select count(*)::int from reports x where x.reported_user_id = ${Seller.id})`;
+const sellerId = sql.raw('"seller"."id"');
+const reportCount = sql<number>`(select count(*)::int from reports x where x.reported_user_id = ${sellerId})`;
 
 /** Mọi việc đang chờ quản trị viên xử lý, cũ nhất trước */
 adminRouter.get('/queue', async (_req, res) => {
@@ -38,8 +39,8 @@ adminRouter.get('/queue', async (_req, res) => {
     db.select({ w: W, user: person(U) }).from(W).innerJoin(U, eq(U.id, W.userId)).where(eq(W.status, 'pending')).orderBy(asc(W.createdAt)),
     db.select({
       u: Seller, reportCount,
-      sold: sql<number>`(select count(*)::int from listings l where l.seller_id = ${Seller.id} and l.status = 'sold')`,
-      rating: sql<number>`coalesce((select avg(rating)::float from reviews r where r.seller_id = ${Seller.id}), 0)`,
+      sold: sql<number>`(select count(*)::int from listings l where l.seller_id = ${sellerId} and l.status = 'sold')`,
+      rating: sql<number>`coalesce((select avg(rating)::float from reviews r where r.seller_id = ${sellerId}), 0)`,
     }).from(Seller).where(and(isNotNull(Seller.verificationRequestedAt), eq(Seller.verified, false))).orderBy(asc(Seller.verificationRequestedAt)),
     db.select({
       users: sql<number>`(select count(*)::int from ${U})`,
@@ -90,7 +91,7 @@ adminRouter.post('/reports/:id', async (req, res) => {
 });
 
 adminRouter.post('/disputes/:id', async (req, res) => {
-  await resolveDispute(uuidParam(req), parse(adminDisputeSchema, req.body));
+  await resolveDispute(uuidParam(req), { ...parse(adminDisputeSchema, req.body), adminId: req.user!.id });
   res.json({ ok: true });
 });
 
