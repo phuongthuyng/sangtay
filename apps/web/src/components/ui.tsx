@@ -56,6 +56,7 @@ const badgeTones = {
   success: 'bg-success-subtle text-success-fg',
   warning: 'bg-warning-subtle text-warning-fg',
   danger: 'bg-danger-subtle text-danger-fg',
+  'danger-solid': 'bg-[#d92d20] text-white',
   info: 'bg-info-subtle text-link',
   neutral: 'bg-subtle text-fg-2',
   dark: 'bg-inverse/80 text-white',

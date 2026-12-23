@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
-const ICON = { order: Package, offer: HandCoins, review: Star, follow: UserPlus, price_drop: TrendingDown, new_listing: Tag, wallet: Wallet };
+const ICON = { order: Package, offer: HandCoins, review: Star, follow: UserPlus, price_drop: TrendingDown, new_listing: Tag, wallet: Wallet, listing: Tag };
 
 export function useMarkAllRead() {
   const qc = useQueryClient();

@@ -2,7 +2,7 @@ import { formatPrice, ORDER_DEADLINE_HOURS as H, type Order, type OrderEvent, ty
 import { and, asc, desc, eq, lte, or, sql } from 'drizzle-orm';
 import { db, schema, type DB } from '../db';
 import { forbidden, HttpError, notFound } from './http';
-import { notify, notifyOrder } from './notify';
+import { notify, notifyOrder, notifySold } from './notify';
 import { iso } from './queries';
 import { moveMoney } from './wallet';
 
@@ -105,11 +105,13 @@ export async function shipOrder(id: string, userId: string, p: { carrier?: strin
 }
 
 export async function completeOrder(id: string, userId: string) {
-  await change(id, { from: ['paid', 'shipping'], by: { userId, role: 'buyer' } }, async (tx, o) => {
+  const o = await change(id, { from: ['paid', 'shipping'], by: { userId, role: 'buyer' } }, async (tx, o) => {
     if (o.status === 'paid' && o.deliveryMethod !== 'meetup') throw new HttpError(409, 'Người bán chưa gửi hàng');
     await finish(tx, o, 'buyer');
+    return o;
   });
   void notifyOrder(id, 'completed');
+  void notifySold(o.listingId, o.buyerId);
 }
 
 export async function cancelOrder(id: string, userId: string, reason?: string) {

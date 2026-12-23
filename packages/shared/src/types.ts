@@ -58,6 +58,10 @@ export interface ListingCard {
   image: string | null;
   imageCount: number;
   createdAt: string;
+  /** Lần đăng hoặc đẩy tin gần nhất */
+  bumpedAt: string;
+  /** Giá trước khi giảm */
+  oldPrice: number | null;
   views: number;
   isFavorite?: boolean;
   sellerName?: string;
@@ -238,7 +242,7 @@ export interface MyReviews {
 
 export interface AppNotification {
   id: string;
-  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet';
+  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing';
   title: string;
   body: string;
   /** Đường dẫn trên web */

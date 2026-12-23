@@ -1,18 +1,20 @@
 import {
-  BRAND_FIELDS, CATEGORIES, formatPrice, listingInputSchema, listingQuerySchema, listingStatusSchema, removeDiacritics, reportInputSchema, slugify, WARRANTY_FIELD,
+  BRAND_FIELDS, BUMP_COOLDOWN_HOURS, CATEGORIES, formatPrice, listingInputSchema, listingQuerySchema, listingStatusSchema, nextBumpAt,
+  PROMOTION, removeDiacritics, reportInputSchema, slugify, WARRANTY_FIELD,
   type ListingCard, type ListingDetail, type ListingQuery, type Paginated, type PriceSuggestion, type SearchFacets,
 } from '@sangtay/shared';
-import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, optionalAuth, requireAuth } from '../lib/auth';
-import { forbidden, HttpError, notFound, param, parse } from '../lib/http';
+import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { resolveListingLocation } from '../lib/goong';
-import { notify } from '../lib/notify';
+import { notify, notifySold } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
-import { activeOnly, countListings, distanceSql, getPublicUser, iso, listCards } from '../lib/queries';
+import { activeOnly, countListings, distanceSql, getPublicUser, iso, isOnSale, listCards } from '../lib/queries';
+import { moveMoney } from '../lib/wallet';
 
-const { listings: L, listingImages: LI, favorites: F, users: U } = schema;
+const { conversations: C, orders: O, listings: L, listingImages: LI, favorites: F, users: U } = schema;
 export const listingsRouter = Router();
 
 const searchTextOf = (title: string, description: string, attrs: Record<string, string>) =>
@@ -24,8 +26,8 @@ listingsRouter.get('/home', optionalAuth, async (req, res) => {
   const lat = Number(req.query.lat), lng = Number(req.query.lng);
   const pos = Number.isFinite(lat) && Number.isFinite(lng) && req.query.lat !== undefined ? { lat, lng } : undefined;
   const [priority, latest, counts, nearby] = await Promise.all([
-    listCards({ where: and(activeOnly(), eq(L.isPriority, true)), orderBy: [desc(L.createdAt)], limit: 10, viewerId }),
-    listCards({ where: activeOnly(), orderBy: [desc(L.createdAt)], limit: 20, viewerId }),
+    listCards({ where: and(activeOnly(), eq(L.isPriority, true)), orderBy: [desc(L.bumpedAt)], limit: 10, viewerId }),
+    listCards({ where: activeOnly(), orderBy: [desc(L.bumpedAt)], limit: 20, viewerId }),
     db.select({ category: L.category, n: sql<number>`count(*)::int` }).from(L).where(activeOnly()).groupBy(L.category),
     // "Tin gần bạn": trong bán kính 30km, gần nhất trước
     pos
@@ -81,8 +83,8 @@ listingsRouter.get('/', optionalAuth, async (req, res) => {
     q.sort === 'price_asc' ? [asc(L.price)]
       : q.sort === 'price_desc' ? [desc(L.price)]
         : q.sort === 'popular' ? [desc(L.views)]
-        : q.sort === 'nearest' && pos ? [sql`${distanceSql(pos)} asc nulls last`, desc(L.createdAt)]
-          : [desc(L.createdAt)];
+        : q.sort === 'nearest' && pos ? [sql`${distanceSql(pos)} asc nulls last`, desc(L.bumpedAt)]
+          : [desc(L.bumpedAt)];
   const [items, total] = await Promise.all([
     listCards({ where, orderBy, limit: q.pageSize, offset: (q.page - 1) * q.pageSize, viewerId: req.user?.id, pos }),
     countListings(where),
@@ -150,10 +152,19 @@ async function loadListing(id: string) {
   return l;
 }
 
+/** Người đã chat hoặc đặt mua vẫn xem được tin sau khi người bán ẩn, để đối chiếu mô tả */
+async function hasDealt(listingId: string, userId: string) {
+  const [r] = await db.select({
+    ok: sql<boolean>`exists(select 1 from conversations c where c.listing_id = ${listingId} and c.buyer_id = ${userId})
+      or exists(select 1 from orders o where o.listing_id = ${listingId} and o.buyer_id = ${userId})`,
+  }).from(sql`(select 1) as one`);
+  return Boolean(r?.ok);
+}
+
 listingsRouter.get('/:id', optionalAuth, async (req, res) => {
   const l = await loadListing(param(req, 'id'));
   const viewerId = req.user?.id;
-  if (l.status === 'hidden' && l.sellerId !== viewerId) throw notFound('Tin đăng đã bị ẩn');
+  if (l.status === 'hidden' && l.sellerId !== viewerId && !(viewerId && await hasDealt(l.id, viewerId))) throw notFound('Tin đăng đã bị ẩn');
   if (viewerId !== l.sellerId) await db.update(L).set({ views: sql`${L.views} + 1` }).where(eq(L.id, l.id));
   const [images, seller, [fav], [stats], agreedPrice] = await Promise.all([
     db.select({ url: LI.url }).from(LI).where(eq(LI.listingId, l.id)).orderBy(asc(LI.position)),
@@ -165,14 +176,14 @@ listingsRouter.get('/:id', optionalAuth, async (req, res) => {
       favs: sql<number>`(select count(*)::int from favorites f where f.listing_id = ${l.id})`,
       chats: sql<number>`(select count(*)::int from conversations c where c.listing_id = ${l.id})`,
     }).from(sql`(select 1) as one`),
-    viewerId && viewerId !== l.sellerId ? getAgreedPrice(db, l.id, viewerId) : null,
+    viewerId && viewerId !== l.sellerId ? getAgreedPrice(db, l, viewerId) : null,
   ]);
   const detail: ListingDetail = {
     id: l.id, slug: l.slug, title: l.title, price: l.price, negotiable: l.negotiable, category: l.category,
     condition: l.condition, province: l.province, district: l.district, status: l.status, isPriority: l.isPriority,
     allowShipping: l.allowShipping, description: l.description, attributes: l.attributes,
     images: images.map((i) => i.url), image: images[0]?.url ?? null, imageCount: images.length,
-    views: l.views + (viewerId !== l.sellerId ? 1 : 0), createdAt: iso(l.createdAt), updatedAt: iso(l.updatedAt),
+    views: l.views + (viewerId !== l.sellerId ? 1 : 0), createdAt: iso(l.createdAt), bumpedAt: iso(l.bumpedAt), oldPrice: l.oldPrice, updatedAt: iso(l.updatedAt),
     expiresAt: iso(l.expiresAt), isFavorite: Boolean(fav), favoriteCount: Number(stats?.favs ?? 0),
     chatCount: Number(stats?.chats ?? 0), seller, sellerName: seller.name, agreedPrice,
     location: l.lat != null && l.lng != null ? { lat: l.lat, lng: l.lng } : null,
@@ -226,6 +237,14 @@ async function editableListing(req: Parameters<typeof me>[0]) {
   return l;
 }
 
+/** Giá cũ phải giữ ít nhất một ngày mới được gạch ngang, tránh nâng giá rồi hạ xuống để tạo khuyến mãi ảo */
+function priceChange(l: Pick<typeof L.$inferSelect, 'price' | 'oldPrice' | 'priceSince'>, price: number) {
+  if (price === l.price) return {};
+  const genuine = Date.now() - l.priceSince.getTime() >= 24 * 3_600_000;
+  const oldPrice = price > l.price ? null : genuine ? l.price : l.oldPrice;
+  return { oldPrice: oldPrice && oldPrice > price ? oldPrice : null, priceSince: new Date() };
+}
+
 listingsRouter.put('/:id', requireAuth, async (req, res) => {
   const l = await editableListing(req);
   const input = parse(listingInputSchema, req.body);
@@ -236,7 +255,7 @@ listingsRouter.put('/:id', requireAuth, async (req, res) => {
     searchText: searchTextOf(input.title, input.description, input.attributes), price: input.price,
     negotiable: input.negotiable, category: input.category, condition: input.condition, province: input.province,
     district: input.district, allowShipping: input.allowShipping, attributes: input.attributes, updatedAt: new Date(),
-    lat: loc?.lat ?? null, lng: loc?.lng ?? null,
+    lat: loc?.lat ?? null, lng: loc?.lng ?? null, ...priceChange(l, input.price),
   }).where(eq(L.id, l.id));
   await writeImages(l.id, input.images);
   if (input.price < l.price && l.status === 'active') {
@@ -250,18 +269,51 @@ listingsRouter.put('/:id', requireAuth, async (req, res) => {
 
 listingsRouter.patch('/:id/status', requireAuth, async (req, res) => {
   const l = await editableListing(req);
-  const { status } = parse(listingStatusSchema, req.body);
-  await db.update(L).set({ status, updatedAt: new Date() }).where(eq(L.id, l.id));
+  const { status, buyerId } = parse(listingStatusSchema, req.body);
+  if (status !== 'sold' && l.status === 'sold') {
+    const [done] = await db.select({ id: O.id }).from(O).where(and(eq(O.listingId, l.id), eq(O.status, 'completed'))).limit(1);
+    if (done) throw new HttpError(409, 'Món này đã bán qua Sang Tay. Hãy đăng tin mới nếu bạn còn hàng');
+  }
+  if (buyerId) {
+    const [chat] = await db.select({ id: C.id }).from(C).where(and(eq(C.listingId, l.id), eq(C.buyerId, buyerId)));
+    if (!chat) throw badRequest('Người mua phải là người đã chat với bạn về tin này');
+  }
+  await db.update(L).set({ status, soldToId: status === 'sold' ? buyerId ?? null : null, updatedAt: new Date() }).where(eq(L.id, l.id));
+  if (status === 'sold' && l.status !== 'sold') void notifySold(l.id, buyerId);
   res.json({ ok: true });
 });
 
-/** Gia hạn / đẩy tin lên đầu: làm mới ngày đăng và hạn hiển thị 60 ngày */
+/** Những người đã chat về tin, để người bán chọn đã bán cho ai */
+listingsRouter.get('/:id/buyers', requireAuth, async (req, res) => {
+  const l = await ownListing(req);
+  res.json(await db.select({ id: U.id, name: U.name, avatarUrl: U.avatarUrl }).from(C).innerJoin(U, eq(U.id, C.buyerId))
+    .where(eq(C.listingId, l.id)).orderBy(desc(C.updatedAt)));
+});
+
+/** Đẩy tin lên đầu (3 ngày một lần) hoặc gia hạn tin đã hết hạn; đều làm mới hạn hiển thị 60 ngày */
 listingsRouter.post('/:id/renew', requireAuth, async (req, res) => {
   const l = await editableListing(req);
-  await db.update(L).set({
-    status: l.status === 'sold' ? 'sold' : 'active', createdAt: new Date(), updatedAt: new Date(),
-    expiresAt: sql`now() + interval '60 days'`,
-  }).where(eq(L.id, l.id));
+  if (l.status !== 'active') throw new HttpError(409, 'Chỉ đẩy được tin đang hiển thị');
+  const [ok] = await db.update(L).set({ bumpedAt: new Date(), updatedAt: new Date(), expiresAt: sql`now() + interval '60 days'` })
+    .where(and(eq(L.id, l.id), or(lte(L.expiresAt, new Date()), lte(L.bumpedAt, new Date(Date.now() - BUMP_COOLDOWN_HOURS * 3_600_000))))).returning({ id: L.id });
+  if (!ok) {
+    const hours = Math.ceil((nextBumpAt(l).getTime() - Date.now()) / 3_600_000);
+    throw new HttpError(409, `Tin vừa được đẩy, bạn có thể đẩy tiếp sau ${hours > 48 ? `${Math.ceil(hours / 24)} ngày` : `${hours} giờ`}`);
+  }
+  res.json({ ok: true });
+});
+
+/** Mua gói tin ưu tiên bằng ví; mua tiếp khi còn hạn thì cộng dồn ngày */
+listingsRouter.post('/:id/promote', requireAuth, async (req, res) => {
+  const l = await editableListing(req);
+  if (!isOnSale(l)) throw new HttpError(409, 'Chỉ ưu tiên được tin đang hiển thị');
+  await db.transaction(async (tx) => {
+    await moveMoney(tx, { userId: l.sellerId, type: 'promotion', amount: -PROMOTION.price, note: `Tin ưu tiên ${PROMOTION.days} ngày: "${l.title}"` });
+    await tx.update(L).set({
+      isPriority: true, bumpedAt: new Date(),
+      priorityUntil: sql`greatest(coalesce(${L.priorityUntil}, now()), now()) + make_interval(days => ${PROMOTION.days}::int)`,
+    }).where(eq(L.id, l.id));
+  });
   res.json({ ok: true });
 });
 

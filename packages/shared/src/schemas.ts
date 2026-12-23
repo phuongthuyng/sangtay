@@ -81,7 +81,20 @@ export const listingQuerySchema = z.object({
 });
 export type ListingQuery = z.infer<typeof listingQuerySchema>;
 
-export const listingStatusSchema = z.object({ status: z.enum(['active', 'sold', 'hidden']) });
+export const listingStatusSchema = z.object({
+  status: z.enum(['active', 'sold', 'hidden']),
+  /** Khi đánh dấu đã bán: người mua, chọn trong số người đã chat về tin này */
+  buyerId: z.uuid().optional(),
+});
+
+/** Mỗi tin được đẩy lên đầu miễn phí một lần trong khoảng này */
+export const BUMP_COOLDOWN_HOURS = 72;
+export const nextBumpAt = (l: { bumpedAt: string | Date }) => new Date(new Date(l.bumpedAt).getTime() + BUMP_COOLDOWN_HOURS * 3_600_000);
+
+export const PROMOTION = { price: 15_000, days: 7 } as const;
+
+/** Giá chốt trong chat được giữ cho người mua trong khoảng này */
+export const OFFER_VALID_HOURS = 72;
 
 export const messageInputSchema = z.object({
   body: z.string().trim().min(1).max(2000),

@@ -13,7 +13,7 @@ export const distanceSql = (pos: { lat: number; lng: number }) =>
 export const cardColumns = (viewerId?: string, pos?: { lat: number; lng: number }) => ({
   id: L.id, slug: L.slug, title: L.title, price: L.price, negotiable: L.negotiable, category: L.category,
   condition: L.condition, province: L.province, district: L.district, status: L.status, isPriority: L.isPriority,
-  allowShipping: L.allowShipping, createdAt: L.createdAt, views: L.views, attributes: L.attributes,
+  allowShipping: L.allowShipping, createdAt: L.createdAt, bumpedAt: L.bumpedAt, oldPrice: L.oldPrice, views: L.views, attributes: L.attributes,
   sellerName: U.name, sellerVerified: U.verified, sellerIsShop: U.isShop,
   image: sql<string | null>`(select li.url from listing_images li where li.listing_id = ${L.id} order by li.position limit 1)`,
   imageCount: sql<number>`(select count(*)::int from listing_images li where li.listing_id = ${L.id})`,
@@ -34,6 +34,7 @@ export const toCard = (r: CardRow): ListingCard => ({
   imageCount: Number(r.imageCount),
   isFavorite: Boolean(r.isFavorite),
   createdAt: iso(r.createdAt),
+  bumpedAt: iso(r.bumpedAt),
   distanceKm: r.distanceKm == null ? null : Math.round(Number(r.distanceKm) * 10) / 10,
 });
 
@@ -53,7 +54,7 @@ export async function getPublicUser(id: string, viewerId?: string): Promise<Publ
   const [stats] = await db.select({
     ratingAvg: sql<number>`coalesce((select avg(rating)::float from reviews r where r.seller_id = ${id}), 0)`,
     ratingCount: sql<number>`(select count(*)::int from reviews r where r.seller_id = ${id})`,
-    active: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'active')`,
+    active: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'active' and l.expires_at > now())`,
     sold: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'sold')`,
     followers: sql<number>`(select count(*)::int from follows f where f.seller_id = ${id})`,
     following: viewerId ? sql<boolean>`exists(select 1 from follows f where f.seller_id = ${id} and f.follower_id = ${viewerId})` : sql<boolean>`false`,
@@ -75,4 +76,5 @@ export async function getPublicUser(id: string, viewerId?: string): Promise<Publ
   };
 }
 
+export const isOnSale = (l: { status: string; expiresAt: Date }) => l.status === 'active' && l.expiresAt > new Date();
 export const activeOnly = () => and(eq(L.status, 'active'), sql`${L.expiresAt} > now()`);

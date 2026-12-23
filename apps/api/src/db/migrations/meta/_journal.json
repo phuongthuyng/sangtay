@@ -36,6 +36,13 @@
       "when": 1798016808243,
       "tag": "0004_order_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798017157840,
+      "tag": "0005_listing_lifecycle",
+      "breakpoints": true
     }
   ]
 }

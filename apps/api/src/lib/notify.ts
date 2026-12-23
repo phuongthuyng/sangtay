@@ -10,7 +10,7 @@ import { sendPush } from './push';
  * Một chỗ duy nhất phát thông báo cho mọi sự kiện: Socket.IO (đang mở app/web) + push (app mobile) + email (đơn hàng).
  * Không chờ: lỗi gửi thông báo không được làm hỏng request chính.
  */
-const { users: U, orders: O } = schema;
+const { users: U, orders: O, listings: L, favorites: F } = schema;
 
 /** Lưu vào trung tâm thông báo, báo realtime cho web/app đang mở và gửi push */
 export async function notify(userIds: string[], n: { type: AppNotification['type']; title: string; body: string; link: string; data?: Record<string, string> }) {
@@ -23,6 +23,13 @@ export async function notify(userIds: string[], n: { type: AppNotification['type
   } catch (e) {
     console.error('notify lỗi', e);
   }
+}
+
+/** Báo cho người đã lưu tin là món đồ không còn */
+export async function notifySold(listingId: string, buyerId?: string) {
+  const [l] = await db.select({ title: L.title, category: L.category }).from(L).where(eq(L.id, listingId));
+  const saved = await db.select({ id: F.userId }).from(F).where(eq(F.listingId, listingId));
+  if (l) await notify(saved.map((f) => f.id).filter((id) => id !== buyerId), { type: 'listing', title: 'Món bạn lưu đã được bán', body: `${l.title}. Xem các tin tương tự`, link: `/tim-kiem?category=${l.category}` });
 }
 
 export function notifyNewMessage(p: { to: string; fromName: string; body: string; conversationId: string; listingTitle: string }) {

@@ -69,7 +69,7 @@ export async function seed({ quiet = false } = {}) {
       province: seller.province, district, status: l.status ?? 'active',
       ...(center ? fuzz({ lat: center.lat + jitter(i + 1), lng: center.lng + jitter(i + 101) }) : {}),
       isPriority: l.priority ?? false, allowShipping: l.shipping ?? false, attributes: attrs, views: l.views ?? 0,
-      createdAt: created, updatedAt: created, expiresAt: new Date(created.getTime() + 60 * 24 * 3600_000),
+      oldPrice: l.oldPrice ?? null, createdAt: created, bumpedAt: created, priceSince: created, updatedAt: created, expiresAt: new Date(created.getTime() + 60 * 24 * 3600_000),
     }).returning({ id: schema.listings.id });
     listingIds.push(row!.id);
     const photos = listingPhotos(i);

@@ -130,6 +130,6 @@ meRouter.get('/following/listings', requireAuth, async (req, res) => {
   const userId = me(req).id;
   res.json(await listCards({
     where: and(activeOnly(), sql`${L.sellerId} in (select seller_id from follows where follower_id = ${userId})`),
-    orderBy: [desc(L.createdAt)], limit: 20, viewerId: userId,
+    orderBy: [desc(L.bumpedAt)], limit: 20, viewerId: userId,
   }));
 });

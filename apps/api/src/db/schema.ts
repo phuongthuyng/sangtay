@@ -46,6 +46,16 @@ export const listings = pgTable('listings', {
   lng: doublePrecision('lng'),
   status: text('status', { enum: ['active', 'reserved', 'sold', 'hidden', 'expired'] }).notNull().default('active'),
   isPriority: boolean('is_priority').notNull().default(false),
+  /** null với tin ưu tiên không thời hạn */
+  priorityUntil: timestamp('priority_until', { withTimezone: true }),
+  /** Giá trước khi giảm, hiện dạng gạch ngang */
+  oldPrice: bigint('old_price', { mode: 'number' }),
+  /** Mức giá hiện tại có từ khi nào */
+  priceSince: timestamp('price_since', { withTimezone: true }).notNull().defaultNow(),
+  /** Người mua mà người bán chọn khi đánh dấu đã bán (giao dịch trực tiếp, không qua đơn hàng) */
+  soldToId: uuid('sold_to_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Lần đăng hoặc đẩy tin gần nhất, dùng để xếp "Mới nhất" */
+  bumpedAt: timestamp('bumped_at', { withTimezone: true }).notNull().defaultNow(),
   allowShipping: boolean('allow_shipping').notNull().default(false),
   attributes: jsonb('attributes').$type<Record<string, string>>().notNull().default({}),
   views: integer('views').notNull().default(0),
@@ -53,7 +63,7 @@ export const listings = pgTable('listings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull().default(sql`now() + interval '60 days'`),
 }, (t) => [
-  index('listings_status_created_idx').on(t.status, t.createdAt),
+  index('listings_status_bumped_idx').on(t.status, t.bumpedAt),
   index('listings_category_idx').on(t.category),
   index('listings_seller_idx').on(t.sellerId),
   index('listings_price_idx').on(t.price),
@@ -95,6 +105,8 @@ export const messages = pgTable('messages', {
   imageUrl: text('image_url'),
   offerAmount: bigint('offer_amount', { mode: 'number' }),
   offerStatus: text('offer_status', { enum: ['pending', 'accepted', 'declined', 'replaced'] }),
+  /** Giá đã đồng ý chỉ giữ đến lúc này */
+  offerExpiresAt: timestamp('offer_expires_at', { withTimezone: true }),
   createdAt: createdAt(),
   readAt: timestamp('read_at', { withTimezone: true }),
 }, (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)]);
@@ -219,7 +231,7 @@ export const paymentEvents = pgTable('payment_events', {
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet'] }).notNull(),
+  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing'] }).notNull(),
   title: text('title').notNull(),
   body: text('body').notNull(),
   link: text('link'),

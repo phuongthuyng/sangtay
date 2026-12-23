@@ -10,7 +10,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ListingMap } from '@/components/ListingMap';
 import { Media } from '@/components/Media';
 import { Breadcrumb } from '@/components/nav';
-import { ProductCard } from '@/components/ProductCard';
+import { discountPercent, ProductCard } from '@/components/ProductCard';
+import { SoldDialog } from '@/components/SoldDialog';
 import { ReportDialog } from '@/components/ReportDialog';
 import { toast } from '@/components/Toaster';
 import { Avatar, Badge, Button, Card, EmptyState, SectionHeader, Skeleton, Stars } from '@/components/ui';
@@ -70,6 +71,7 @@ export default function ListingDetail() {
   const qc = useQueryClient();
   const fav = useToggleFavorite();
   const follow = useToggleFollow();
+  const [selling, setSelling] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
   const loadedId = l?.id;
@@ -78,10 +80,6 @@ export default function ListingDetail() {
   const startChat = useMutation({
     mutationFn: ({ message }: { message?: string; offer?: boolean }) => api<Conversation>('/conversations', { body: { listingId: id, message } }),
     onSuccess: (c, { offer }) => { void qc.invalidateQueries({ queryKey: ['conversations'] }); nav(`/chat/${c.id}`, { state: { offer } }); },
-  });
-  const markSold = useMutation({
-    mutationFn: () => api(`/listings/${id}/status`, { method: 'PATCH', body: { status: 'sold' } }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['listing', id] }),
   });
   const requireLogin = (fn: () => void) => (user ? fn() : nav('/dang-nhap', { state: { from: location.pathname } }));
 
@@ -112,6 +110,7 @@ export default function ListingDetail() {
               <h1 className="text-h1">{l.title}</h1>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-price-l text-price">{formatPrice(l.price)}</p>
+                {l.oldPrice && <><span className="text-body-l text-fg-3 line-through">{formatPrice(l.oldPrice)}</span><Badge tone="danger-solid">−{discountPercent(l)}%</Badge></>}
                 {l.negotiable && <Badge tone="success">Có thể thương lượng</Badge>}
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-body-s text-fg-2">
@@ -157,7 +156,7 @@ export default function ListingDetail() {
               <p className="text-h4">Đây là tin của bạn</p>
               <p className="text-body-s text-fg-2">{l.favoriteCount} người đã lưu · {l.chatCount} cuộc trò chuyện</p>
               <Button block icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa tin</Button>
-              {l.status === 'active' && <Button block variant="outline" loading={markSold.isPending} onClick={() => markSold.mutate()}>Đánh dấu đã bán</Button>}
+              {l.status === 'active' && <Button block variant="outline" onClick={() => setSelling(true)}>Đánh dấu đã bán</Button>}
               <Button block variant="ghost" onClick={() => nav('/quan-ly-tin')}>Quản lý tin</Button>
             </Card>
           ) : l.allowShipping && l.status === 'active' ? (
@@ -222,6 +221,7 @@ export default function ListingDetail() {
           </div>
         </section>
       )}
+      {selling && <SoldDialog id={l.id} onClose={() => setSelling(false)} />}
       {reporting && <ReportDialog id={l.id} onClose={() => setReporting(false)} />}
       {/* Thanh hành động cố định trên mobile */}
       {!isOwner && l.status === 'active' && (

@@ -1,12 +1,13 @@
 import {
-  formatPrice, imageMessageSchema, messageInputSchema, offerInputSchema, offerResponseSchema, startConversationSchema, type Conversation, type Message,
+  formatPrice, imageMessageSchema, messageInputSchema, offerInputSchema, offerResponseSchema, OFFER_VALID_HOURS, startConversationSchema, type Conversation, type Message,
 } from '@sangtay/shared';
-import { and, asc, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, requireAuth } from '../lib/auth';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
-import { iso } from '../lib/queries';
+import { hoursFromNow } from '../lib/orders';
+import { iso, isOnSale } from '../lib/queries';
 import { notify, notifyNewMessage } from '../lib/notify';
 import { emitToUsers } from '../realtime';
 
@@ -27,7 +28,7 @@ async function listFor(userId: string, onlyId?: string): Promise<Conversation[]>
     listingId: L.id, listingSlug: L.slug, listingTitle: L.title, listingPrice: L.price, listingStatus: L.status, listingNegotiable: L.negotiable,
     listingImage: sql<string | null>`(select li.url from listing_images li where li.listing_id = ${L.id} order by li.position limit 1)`,
     otherId: U.id, otherName: U.name, otherAvatar: U.avatarUrl, otherActive: U.lastActiveAt, otherVerified: U.verified,
-    agreedPrice: sql<string | null>`(select m.offer_amount from messages m where m.conversation_id = ${C.id} and m.offer_status = 'accepted' order by m.created_at desc limit 1)`,
+    agreedPrice: sql<string | null>`(select least(m.offer_amount, ${L.price}) from messages m where m.conversation_id = ${C.id} and m.offer_status = 'accepted' and m.offer_expires_at > now() order by m.created_at desc limit 1)`,
     lastBody: sql<string | null>`(select m.body from messages m where m.conversation_id = ${C.id} order by m.created_at desc limit 1)`,
     lastAt: sql<string | null>`(select m.created_at from messages m where m.conversation_id = ${C.id} order by m.created_at desc limit 1)`,
     lastSender: sql<string | null>`(select m.sender_id from messages m where m.conversation_id = ${C.id} order by m.created_at desc limit 1)`,
@@ -68,6 +69,7 @@ conversationsRouter.post('/', async (req, res) => {
   if (!l) throw notFound('Tin đăng không tồn tại');
   if (l.sellerId === userId) throw badRequest('Bạn không thể chat với chính mình');
   let [c] = await db.select().from(C).where(and(eq(C.listingId, l.id), eq(C.buyerId, userId)));
+  if (!c && !isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
   if (!c) [c] = await db.insert(C).values({ listingId: l.id, buyerId: userId, sellerId: l.sellerId }).returning();
   if (input.message) await sendMessage(c!.id, userId, input.message);
   const [conv] = await listFor(userId, c!.id);
@@ -106,8 +108,8 @@ conversationsRouter.get('/:id', async (req, res) => {
 
 conversationsRouter.get('/:id/messages', async (req, res) => {
   const c = await loadConv(param(req, 'id'), me(req).id);
-  const rows = await db.select().from(M).where(eq(M.conversationId, c.id)).orderBy(asc(M.createdAt)).limit(500);
-  res.json(rows.map(toMessage));
+  const rows = await db.select().from(M).where(eq(M.conversationId, c.id)).orderBy(desc(M.createdAt)).limit(500);
+  res.json(rows.reverse().map(toMessage));
 });
 
 conversationsRouter.post('/:id/messages', async (req, res) => {
@@ -126,7 +128,7 @@ conversationsRouter.post('/:id/offers', async (req, res) => {
   const c = await loadConv(param(req, 'id'), userId);
   const { amount } = parse(offerInputSchema, req.body);
   const [l] = await db.select().from(L).where(eq(L.id, c.listingId));
-  if (l?.status !== 'active') throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
+  if (!l || !isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
   if (!l.negotiable) throw new HttpError(409, 'Người bán không nhận trả giá cho sản phẩm này');
   if (amount > l.price) throw badRequest('Giá đề nghị không được cao hơn giá đăng bán');
   await db.update(M).set({ offerStatus: 'replaced' }).where(and(eq(M.conversationId, c.id), eq(M.offerStatus, 'pending')));
@@ -142,14 +144,15 @@ conversationsRouter.post('/:id/offers/:messageId/respond', async (req, res) => {
   const userId = me(req).id;
   const c = await loadConv(param(req, 'id'), userId);
   const { accept } = parse(offerResponseSchema, req.body);
+  const [l] = await db.select().from(L).where(eq(L.id, c.listingId));
+  if (accept && (!l || !isOnSale(l))) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
   const messageId = param(req, 'messageId');
   if (!/^[0-9a-f-]{36}$/i.test(messageId)) throw notFound('Đề nghị không tồn tại');
   // điều kiện nằm trong UPDATE để hai lần bấm cùng lúc chỉ có một lần được tính
-  const [m] = await db.update(M).set({ offerStatus: accept ? 'accepted' : 'declined' })
+  const [m] = await db.update(M).set({ offerStatus: accept ? 'accepted' : 'declined', offerExpiresAt: accept ? hoursFromNow(OFFER_VALID_HOURS) : null })
     .where(and(eq(M.id, messageId), eq(M.conversationId, c.id), eq(M.offerStatus, 'pending'), ne(M.senderId, userId))).returning();
   if (!m) throw new HttpError(409, 'Đề nghị này không còn hiệu lực');
   emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
-  const [l] = await db.select({ title: L.title }).from(L).where(eq(L.id, c.listingId));
   void notify([m.senderId], {
     type: 'offer', title: `${me(req).name} ${accept ? 'đồng ý' : 'từ chối'} giá ${formatPrice(m.offerAmount)}`,
     body: l?.title ?? '', link: `/chat/${c.id}`, data: { conversationId: c.id },

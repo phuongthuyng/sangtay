@@ -1,10 +1,11 @@
-import { LISTING_STATUS_LABEL, categoryBySlug, formatPrice, formatTime, timeAgo } from '@sangtay/shared';
+import { LISTING_STATUS_LABEL, PROMOTION, categoryBySlug, formatDate, formatMoney, formatPrice, formatTime, nextBumpAt, timeAgo } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Eye, EyeOff, Heart, MessageCircle, MoreHorizontal, Package, Pencil, Plus, Store, Trash2, Zap } from 'lucide-react';
+import { Check, Clock, Eye, EyeOff, Heart, MessageCircle, MoreHorizontal, Package, Pencil, Plus, Sparkles, Store, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Media } from '@/components/Media';
 import { listingHref } from '@/components/ProductCard';
+import { SoldDialog } from '@/components/SoldDialog';
 import { toast, toastError } from '@/components/Toaster';
 import { Badge, Button, Card, EmptyState, Modal, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -20,11 +21,15 @@ type ListedTab = Exclude<Tab, 'draft'>;
 function Row({ l, tab }: { l: MyListing; tab: ListedTab }) {
   const qc = useQueryClient();
   const nav = useNavigate();
+  const { user } = useAuth();
   const [menu, setMenu] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [selling, setSelling] = useState(false);
+  const [promoting, setPromoting] = useState(false);
+  const canBump = tab === 'expired' || nextBumpAt(l) <= new Date();
   const act = useMutation({
     mutationFn: ({ path, method = 'POST', body }: { path: string; method?: string; body?: unknown; done: string }) => api(`/listings/${l.id}${path}`, { method, body }),
-    onSuccess: (_r, v) => { toast(v.done); setDeleting(false); void qc.invalidateQueries(); },
+    onSuccess: (_r, v) => { toast(v.done); setDeleting(false); setPromoting(false); void qc.invalidateQueries(); },
     onError: toastError,
   });
   const setStatus = (status: string, done: string) => { setMenu(false); act.mutate({ path: '/status', method: 'PATCH', body: { status }, done }); };
@@ -48,22 +53,31 @@ function Row({ l, tab }: { l: MyListing; tab: ListedTab }) {
         </div>
       </div>
       <div className="flex w-full items-center gap-2 sm:w-auto">
-        {(tab === 'active' || tab === 'expired') && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending} icon={<Zap className="size-4" />} onClick={() => act.mutate({ path: '/renew', done: tab === 'expired' ? 'Đã gia hạn 60 ngày' : 'Tin đã lên đầu danh mục' })}>{tab === 'expired' ? 'Gia hạn' : 'Đẩy tin'}</Button>}
+        {(tab === 'active' || tab === 'expired') && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending || !canBump} title={canBump ? undefined : `Đẩy tiếp được từ ${formatTime(nextBumpAt(l))} ${formatDate(nextBumpAt(l))}`} icon={<Zap className="size-4" />} onClick={() => act.mutate({ path: '/renew', done: tab === 'expired' ? 'Đã gia hạn 60 ngày' : 'Tin đã lên đầu danh mục' })}>{tab === 'expired' ? 'Gia hạn' : 'Đẩy tin'}</Button>}
         {tab === 'hidden' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending} icon={<Eye className="size-4" />} onClick={() => setStatus('active', 'Tin đã hiển thị lại')}>Hiện lại</Button>}
         {canEdit && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa</Button>}
         {tab === 'reserved' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" icon={<Package className="size-4" />} onClick={() => nav('/don-hang?loai=ban')}>Xem đơn</Button>}
-        {canEdit && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" disabled={act.isPending} icon={<Check className="size-4" />} onClick={() => setStatus('sold', 'Đã chuyển sang mục Đã bán')}>Đã bán</Button>}
+        {canEdit && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" disabled={act.isPending} icon={<Check className="size-4" />} onClick={() => setSelling(true)}>Đã bán</Button>}
         <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
           <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} className="flex size-9 items-center justify-center rounded-full hover:bg-subtle" aria-label="Thêm thao tác"><MoreHorizontal className="size-5" /></button>
           {menu && (
             <div className="absolute right-0 top-10 z-20 w-48 rounded-lg border border-line bg-surface p-1.5 shadow-lg">
               <Link to={listingHref(l)} className={menuItem}><Store className="size-4" />Xem tin</Link>
+              {tab === 'active' && <button type="button" className={menuItem} onClick={() => { setMenu(false); setPromoting(true); }}><Sparkles className="size-4" />Mua tin ưu tiên</button>}
               {tab === 'active' && <button type="button" className={menuItem} onClick={() => setStatus('hidden', 'Đã ẩn tin')}><EyeOff className="size-4" />Ẩn tin</button>}
               {tab !== 'reserved' && <button type="button" className={cn(menuItem, 'text-danger-fg hover:bg-danger-subtle')} onClick={() => { setMenu(false); setDeleting(true); }}><Trash2 className="size-4" />Xoá tin</button>}
             </div>
           )}
         </div>
       </div>
+      {selling && <SoldDialog id={l.id} onClose={() => setSelling(false)} />}
+      {promoting && (
+        <Modal title="Tin ưu tiên" onClose={() => setPromoting(false)}>
+          <p className="text-fg-2">Tin có nhãn “Tin ưu tiên”, xuất hiện ở mục nổi bật trên trang chủ trong {PROMOTION.days} ngày và được đẩy lên đầu ngay bây giờ.</p>
+          <p className="mt-4 flex justify-between rounded-md bg-subtle p-3"><span>Trừ vào ví (đang có {formatMoney(user?.walletBalance ?? 0)})</span><b>{formatMoney(PROMOTION.price)}</b></p>
+          <Button block size="lg" className="mt-5" loading={act.isPending} disabled={(user?.walletBalance ?? 0) < PROMOTION.price} onClick={() => act.mutate({ path: '/promote', done: `Tin được ưu tiên ${PROMOTION.days} ngày` })}>Thanh toán {formatMoney(PROMOTION.price)}</Button>
+        </Modal>
+      )}
       {deleting && (
         <Modal title="Xoá tin đăng?" onClose={() => setDeleting(false)}>
           <p className="text-fg-2">Tin “{l.title}” sẽ bị xoá và không khôi phục được.</p>
@@ -103,10 +117,10 @@ export default function MyListings() {
   const stats = useMyStats();
   const listed: ListedTab = tab === 'draft' ? 'active' : tab;
   const { data, isLoading } = useMyListings(listed);
-  const active = useMyListings('active').data ?? [];
+  const bumpable = (useMyListings('active').data ?? []).filter((l) => nextBumpAt(l) <= new Date());
   const boostAll = useMutation({
-    mutationFn: () => Promise.all(active.map((l) => api(`/listings/${l.id}/renew`, { method: 'POST' }))),
-    onSuccess: () => { toast(`Đã đẩy ${active.length} tin lên đầu`); void qc.invalidateQueries(); },
+    mutationFn: () => Promise.all(bumpable.map((l) => api(`/listings/${l.id}/renew`, { method: 'POST' }))),
+    onSuccess: () => { toast(`Đã đẩy ${bumpable.length} tin lên đầu`); void qc.invalidateQueries(); },
     onError: toastError,
   });
   const count = (k: Tab) => (k === 'draft' ? (draft ? 1 : 0) : stats.data?.[k] ?? 0);
@@ -117,9 +131,9 @@ export default function MyListings() {
         <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-[#141925]"><Zap className="size-6" /></span>
         <div className="min-w-0 flex-1 basis-56">
           <p className="text-label-l">Tin của bạn đang bị trôi xuống?</p>
-          <p className="text-body-s text-white/70">Đẩy tin để hiện lại ở đầu danh mục và gia hạn thêm 60 ngày, miễn phí.</p>
+          <p className="text-body-s text-white/70">Đẩy tin để hiện lại ở đầu danh mục và gia hạn thêm 60 ngày. Miễn phí, mỗi tin 3 ngày một lần.</p>
         </div>
-        <Button size="lg" disabled={!active.length} loading={boostAll.isPending} onClick={() => boostAll.mutate()}>Đẩy tất cả tin</Button>
+        <Button size="lg" disabled={!bumpable.length} loading={boostAll.isPending} onClick={() => boostAll.mutate()}>{bumpable.length ? `Đẩy ${bumpable.length} tin` : 'Đã đẩy hết'}</Button>
       </div>
       <div className="flex items-end gap-4 border-b border-line">
         <div className="flex min-w-0 flex-1 gap-6 overflow-x-auto scrollbar-none" role="tablist">
