@@ -1,7 +1,7 @@
 import {
   cancelInputSchema, disputeInputSchema, disputeReplySchema, orderInputSchema, reviewInputSchema, serviceFee, shipInputSchema, SHIPPING_FEE,
 } from '@sangtay/shared';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { db, schema } from '../db';
@@ -13,12 +13,13 @@ import { getAgreedPrice } from '../lib/offers';
 import {
   cancelOrder, completeOrder, createdOrder, getOrder, loadOrders, markOrderPaid, openDispute, replyDispute, shipOrder, withdrawDispute,
 } from '../lib/orders';
+import { isOnSale } from '../lib/queries';
 import { bankTransferInfo } from '../lib/vietqr';
 import { buildPaymentUrl } from '../lib/vnpay';
 import { applyVoucher } from '../lib/vouchers';
 import { moveMoney } from '../lib/wallet';
 
-const { orders: O, listings: L, listingImages: LI, reviews: R } = schema;
+const { conversations: C, orders: O, listings: L, listingImages: LI, reviews: R } = schema;
 export const ordersRouter = Router();
 ordersRouter.use(requireAuth);
 
@@ -55,9 +56,9 @@ ordersRouter.post('/', async (req, res) => {
     const [l] = await tx.select().from(L).where(eq(L.id, input.listingId)).for('update');
     if (!l) throw notFound('Tin đăng không tồn tại');
     if (l.sellerId === userId) throw badRequest('Bạn không thể mua tin của chính mình');
-    if (l.status !== 'active' || l.expiresAt <= new Date()) throw new HttpError(409, 'Sản phẩm đã được bán hoặc không còn hiển thị');
+    if (!isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã được bán hoặc không còn hiển thị');
     if (!l.allowShipping) throw badRequest('Người bán chưa bật mua qua Sang Tay cho tin này — hãy chat để giao dịch trực tiếp');
-    const amount = (await getAgreedPrice(tx, l.id, userId)) ?? l.price;
+    const amount = (await getAgreedPrice(tx, l, userId)) ?? l.price;
     const deliveryMethod = input.deliveryMethod ?? 'shipping';
     const shippingFee = deliveryMethod === 'meetup' ? 0 : SHIPPING_FEE;
     const fee = serviceFee(amount, input.paymentMethod);
@@ -151,6 +152,15 @@ ordersRouter.post('/:id/complete', async (req, res) => {
 ordersRouter.post('/:id/cancel', async (req, res) => {
   await cancelOrder(param(req, 'id'), me(req).id, parse(cancelInputSchema, req.body ?? {}).reason);
   res.json(await getOrder(me(req).id, param(req, 'id')));
+});
+
+/** Mở cuộc trò chuyện giữa hai bên của đơn, kể cả khi tin không còn hiển thị */
+ordersRouter.post('/:id/chat', async (req, res) => {
+  const o = await getOrder(me(req).id, param(req, 'id'));
+  const [buyerId, sellerId] = o.role === 'buyer' ? [me(req).id, o.counterpart.id] : [o.counterpart.id, me(req).id];
+  await db.insert(C).values({ listingId: o.listing.id, buyerId, sellerId }).onConflictDoNothing();
+  const [c] = await db.select({ id: C.id }).from(C).where(and(eq(C.listingId, o.listing.id), eq(C.buyerId, buyerId)));
+  res.json({ id: c!.id });
 });
 
 ordersRouter.post('/:id/dispute', async (req, res) => {

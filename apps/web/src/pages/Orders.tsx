@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, type Conversation, type Order } from '@sangtay/shared';
+import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, type Order } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, MessageCircle, Package, Star } from 'lucide-react';
 import { useState } from 'react';
@@ -53,7 +53,7 @@ export function OrderCard({ o }: { o: Order }) {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orders'] }); void qc.invalidateQueries({ queryKey: ['me'] }); },
   });
   const chat = useMutation({
-    mutationFn: () => api<Conversation>('/conversations', { body: { listingId: o.listing.id } }),
+    mutationFn: () => api<{ id: string }>(`/orders/${o.id}/chat`, { method: 'POST' }),
     onSuccess: (c) => { void qc.invalidateQueries({ queryKey: ['conversations'] }); nav(`/chat/${c.id}`); },
     onError: toastError,
   });
@@ -84,7 +84,7 @@ export function OrderCard({ o }: { o: Order }) {
         {o.role === 'buyer' && o.status === 'disputed' && <Button size="sm" variant="outline" loading={act.isPending} onClick={() => act.mutate({ path: 'dispute/withdraw' })}>Rút khiếu nại, đã nhận đúng hàng</Button>}
         {o.role === 'seller' && o.status === 'disputed' && o.dispute?.status === 'open' && <Button size="sm" onClick={() => setDialog('reply')}>Trả lời khiếu nại</Button>}
         {o.role === 'buyer' && o.status === 'completed' && !o.reviewed && <Button size="sm" icon={<Star className="size-4" />} onClick={() => setDialog('review')}>Đánh giá</Button>}
-        {o.role === 'buyer' && <Button size="sm" variant="outline" loading={chat.isPending} icon={<MessageCircle className="size-4" />} onClick={() => chat.mutate()}>Nhắn người bán</Button>}
+        <Button size="sm" variant="outline" loading={chat.isPending} icon={<MessageCircle className="size-4" />} onClick={() => chat.mutate()}>{o.role === 'buyer' ? 'Nhắn người bán' : 'Nhắn người mua'}</Button>
       </div>
       {act.error && <p className="px-5 pb-3 text-caption text-danger-fg">{(act.error as Error).message}</p>}
       {dialog === 'review' && <ReviewDialog o={o} onClose={close} />}
