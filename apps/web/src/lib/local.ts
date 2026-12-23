@@ -17,10 +17,13 @@ function localList(key: string, max: number) {
   };
   return {
     add: (item: string) => { if (value[0] !== item) save([item, ...value.filter((x) => x !== item)].slice(0, max)); },
+    remove: (item: string) => save(value.filter((x) => x !== item)),
     clear: () => save([]),
     use: () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => value),
   };
 }
 
 export const recentListings = localList('sangtay.recent', 12);
+/** Tin đang chọn để so sánh, dạng `danh-mục:id` vì chỉ so được trong cùng danh mục */
+export const compareItems = localList('sangtay.compare', 4);
 export const recentSearches = localList('sangtay.searches', 6);

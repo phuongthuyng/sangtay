@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, ScrollRestoration, createBrowserRouter, useLocation } from 'react-router';
+import { CompareBar } from '@/components/CompareBar';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { MobileNav } from '@/components/MobileNav';
@@ -26,6 +27,7 @@ const SellerProfile = lazy(() => import('@/pages/SellerProfile'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const MyReviews = lazy(() => import('@/pages/MyReviews'));
 const AccountLayout = lazy(() => import('@/components/AccountLayout'));
+const Compare = lazy(() => import('@/pages/Compare'));
 const Wanted = lazy(() => import('@/pages/Wanted'));
 const Admin = lazy(() => import('@/pages/Admin'));
 const Account = lazy(() => import('@/pages/Account'));
@@ -48,6 +50,7 @@ function Layout() {
         </Suspense>
       </main>
       {!noFooter && <Footer />}
+      <CompareBar />
       <MobileNav />
       <Toaster />
       <ScrollRestoration />
@@ -64,6 +67,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Home /> },
       { path: '/tim-kiem', element: <Search /> },
       { path: '/tin/:slugId', element: <ListingDetail /> },
+      { path: '/so-sanh', element: <Compare /> },
       { path: '/can-mua', element: <Wanted /> },
       { path: '/nguoi-ban/:id', element: <SellerProfile /> },
       { path: '/dang-nhap', element: <Auth mode="login" /> },

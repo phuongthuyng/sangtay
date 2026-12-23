@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { CompareButton } from '@/components/CompareBar';
 import { ListingMap } from '@/components/ListingMap';
 import { Media } from '@/components/Media';
 import { Breadcrumb } from '@/components/nav';
@@ -122,6 +123,7 @@ export default function ListingDetail() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button variant="outline" size="sm" icon={<Heart className={cn('size-4', l.isFavorite && 'fill-danger text-danger')} />} onClick={() => requireLogin(() => fav.mutate({ id: l.id, on: !l.isFavorite }))}>{l.isFavorite ? 'Đã lưu' : 'Lưu tin'}</Button>
                 <Button variant="outline" size="sm" icon={<Share2 className="size-4" />} onClick={() => void share()}>Chia sẻ</Button>
+                {!isOwner && l.status === 'active' && <CompareButton listing={l} />}
                 {!isOwner && <Button variant="outline" size="sm" icon={<Flag className="size-4" />} onClick={() => requireLogin(() => setReporting(true))}>Báo cáo tin</Button>}
               </div>
             </div>
