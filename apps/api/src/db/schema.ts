@@ -28,6 +28,12 @@ export const users = pgTable('users', {
   verificationRequestedAt: timestamp('verification_requested_at', { withTimezone: true }),
   /** Cho người đã đăng nhập xem số điện thoại */
   showPhone: boolean('show_phone').notNull().default(false),
+  /** Tăng lên thì mọi phiên đăng nhập cũ hết hiệu lực */
+  tokenVersion: integer('token_version').notNull().default(0),
+  /** Tài khoản dùng thử có mật khẩu công khai: không cho đổi thông tin đăng nhập hay xoá */
+  isDemo: boolean('is_demo').notNull().default(false),
+  /** Đã xoá: thông tin cá nhân bị gỡ, chỉ giữ dòng này để đơn hàng và đánh giá không mất đầu mối */
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: createdAt(),
   lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
 });

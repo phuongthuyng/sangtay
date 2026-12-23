@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { isAllowedOrigin } from './lib/cors';
-import { verifyToken } from './lib/auth';
+import { activeUser } from './lib/auth';
 
 let io: Server | null = null;
 
@@ -13,10 +13,10 @@ export function attachRealtime(server: HttpServer) {
   io = new Server(server, { cors: { origin: (origin, cb) => cb(null, isAllowedOrigin(origin)) } });
   io.use((socket, next) => {
     const token = (socket.handshake.auth as { token?: string })?.token;
-    const user = token ? verifyToken(token) : null;
-    if (!user) return next(new Error('unauthorized'));
-    socket.data.userId = user.id;
-    next();
+    activeUser(token ?? null).then((user) => {
+      socket.data.userId = user.id;
+      next();
+    }, () => next(new Error('unauthorized')));
   });
   io.on('connection', (socket) => {
     const userId = socket.data.userId as string;
@@ -32,3 +32,6 @@ export function emitToUsers(userIds: string[], event: string, payload: unknown) 
   if (!io) return;
   for (const id of new Set(userIds)) io.to(`user:${id}`).emit(event, payload);
 }
+
+/** Ngắt mọi kết nối đang mở; thiết bị còn phiên hợp lệ sẽ tự nối lại */
+export const disconnectUser = (userId: string) => void io?.in(`user:${userId}`).disconnectSockets(true);

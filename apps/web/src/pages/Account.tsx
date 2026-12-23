@@ -1,4 +1,4 @@
-import { PROVINCES } from '@sangtay/shared';
+import { PROVINCES, type Me } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Camera } from 'lucide-react';
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 export default function Account() {
-  const { user } = useAuth();
+  const { user, acceptSession } = useAuth();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: user?.name ?? '', phone: user?.phone ?? '', bio: user?.bio ?? '', province: user?.province ?? 'TP.HCM', district: user?.district ?? '', isShop: user?.isShop ?? false, showPhone: user?.showPhone ?? false });
   const save = useMutation({
@@ -18,8 +18,8 @@ export default function Account() {
   });
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const changePw = useMutation({
-    mutationFn: () => api('/auth/change-password', { body: { ...pw, currentPassword: pw.currentPassword || undefined } }),
-    onSuccess: () => { setPw({ currentPassword: '', newPassword: '' }); void qc.invalidateQueries({ queryKey: ['me'] }); },
+    mutationFn: () => api<{ token: string; user: Me }>('/auth/change-password', { body: { ...pw, currentPassword: pw.currentPassword || undefined } }),
+    onSuccess: (res) => { setPw({ currentPassword: '', newPassword: '' }); acceptSession(res); },
   });
   const verify = useMutation({
     mutationFn: () => api('/me/verification', { method: 'POST' }),
@@ -82,7 +82,7 @@ export default function Account() {
           </div>
           <div className="flex items-center gap-3">
             <Button variant="secondary" disabled={pw.newPassword.length < 6} loading={changePw.isPending} onClick={() => changePw.mutate()}>Lưu mật khẩu</Button>
-            {changePw.isSuccess && <span className="text-body-s text-success-fg">Đã cập nhật ✓</span>}
+            {changePw.isSuccess && <span className="text-body-s text-success-fg">Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.</span>}
             {changePw.error && <span className="text-body-s text-danger-fg">{changePw.error instanceof ApiError ? changePw.error.message : 'Thất bại'}</span>}
           </div>
         </Card>

@@ -169,15 +169,16 @@ describe('Tài khoản', () => {
 
   it('quên mật khẩu: gửi email có link, đặt lại được một lần', async () => {
     sentMails.length = 0;
-    const r = await request(app).post('/api/auth/forgot-password').send({ email: 'demo@sangtay.vn' });
+    await request(app).post('/api/auth/register').send({ name: 'Hay Quên', phone: '0901234560', email: 'quen@x.vn', password: '123456' });
+    const r = await request(app).post('/api/auth/forgot-password').send({ email: 'quen@x.vn' });
     expect(r.status).toBe(200);
-    const mail = sentMails.find((m) => m.to === 'demo@sangtay.vn');
+    const mail = sentMails.find((m) => m.to === 'quen@x.vn');
     const token = /token=([\w-]+)/.exec(mail!.text)![1]!;
     expect(mail!.text).toContain('https://web.test/dat-lai-mat-khau?token=');
     const reset = await request(app).post('/api/auth/reset-password').send({ token, password: 'matkhaumoi' });
     expect(reset.status).toBe(200);
     expect((await request(app).post('/api/auth/reset-password').send({ token, password: 'khac123' })).status).toBe(400);
-    const login = await request(app).post('/api/auth/login').send({ identifier: 'demo@sangtay.vn', password: 'matkhaumoi' });
+    const login = await request(app).post('/api/auth/login').send({ identifier: 'quen@x.vn', password: 'matkhaumoi' });
     expect(login.status).toBe(200);
     // email không tồn tại vẫn trả 200 (không lộ thông tin)
     expect((await request(app).post('/api/auth/forgot-password').send({ email: 'khongco@x.vn' })).status).toBe(200);

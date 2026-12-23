@@ -52,7 +52,7 @@ export async function seed({ quiet = false } = {}) {
       name: u.name, phone: u.phone, email: u.email ?? null, passwordHash, avatarUrl: await seedImageUrl(avatarPath(u.key).replace('/uploads/seed/', '')), bio: u.bio ?? null,
       province: u.province, district: u.district, verified: u.verified ?? false, isShop: u.isShop ?? false,
       walletBalance: u.key === 'anh' ? 50_000_000 : 2_000_000,
-      createdAt: hoursAgo(u.joinedDaysAgo * 24), lastActiveAt: minutesAgo(Math.floor(Math.random() * 300)),
+      isDemo: true, createdAt: hoursAgo(u.joinedDaysAgo * 24), lastActiveAt: minutesAgo(Math.floor(Math.random() * 300)),
     }).returning({ id: schema.users.id, balance: schema.users.walletBalance });
     userIds[u.key] = row!.id;
     await db.insert(schema.walletTransactions).values({ userId: row!.id, type: 'opening', amount: row!.balance, balanceAfter: row!.balance, note: 'Số dư ban đầu' });

@@ -57,6 +57,13 @@
       "when": 1798017598016,
       "tag": "0007_classifieds",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798032114582,
+      "tag": "0008_account_security",
+      "breakpoints": true
     }
   ]
 }
