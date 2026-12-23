@@ -15,6 +15,13 @@
       "when": 1796923977635,
       "tag": "0001_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798007761284,
+      "tag": "0002_demo_listing_photos",
+      "breakpoints": true
     }
   ]
 }

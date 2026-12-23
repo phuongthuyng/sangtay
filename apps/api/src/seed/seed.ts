@@ -13,7 +13,7 @@ import { fuzz } from '../lib/goong';
 import { saveImage, storageDriver } from '../lib/storage';
 import { closeDb, db, dbDriver, runMigrations, schema } from '../db';
 import { CONVERSATIONS, DEMO_PASSWORD, EXTRA_REVIEWS, LISTINGS, ORDERS, USERS } from './data';
-import { avatarPath } from './generate-images';
+import { avatarPath } from './avatars';
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
@@ -63,7 +63,7 @@ export async function seed({ quiet = false } = {}) {
     const [row] = await db.insert(schema.listings).values({
       sellerId: userIds[l.seller]!, title: l.title, slug: slugify(l.title), description: l.desc,
       searchText: removeDiacritics([l.title, l.desc, ...Object.values(attrs)].join(' ')).toLowerCase(),
-      price: l.price, negotiable: l.negotiable ?? false, category: l.category, condition: l.condition,
+      price: l.price, negotiable: l.negotiable ?? l.price >= 5_000_000, category: l.category, condition: l.condition,
       province: seller.province, district, status: l.status ?? 'active',
       ...(center ? fuzz({ lat: center.lat + jitter(i + 1), lng: center.lng + jitter(i + 101) }) : {}),
       isPriority: l.priority ?? false, allowShipping: l.shipping ?? false, attributes: attrs, views: l.views ?? 0,
