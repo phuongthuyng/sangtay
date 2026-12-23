@@ -49,7 +49,7 @@ function Row({ l, tab }: { l: MyListing; tab: ListedTab }) {
           <span className="flex items-center gap-1.5"><Eye className="size-4" />{l.views.toLocaleString('vi-VN')} lượt xem</span>
           <span className="flex items-center gap-1.5"><MessageCircle className="size-4" />{l.chatCount} chat</span>
           <span className="flex items-center gap-1.5"><Heart className="size-4" />{l.favoriteCount} lượt lưu</span>
-          {tab === 'active' && <span className={cn('flex items-center gap-1.5', daysLeft <= 7 && 'text-danger-fg')}><Clock className="size-4" />Hết hạn sau {daysLeft} ngày</span>}
+          {tab === 'active' && daysLeft <= 60 && <span className={cn('flex items-center gap-1.5', daysLeft <= 7 && 'text-danger-fg')}><Clock className="size-4" />Hết hạn sau {daysLeft} ngày</span>}
         </div>
       </div>
       <div className="flex w-full items-center gap-2 sm:w-auto">
