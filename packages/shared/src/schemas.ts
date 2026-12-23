@@ -145,6 +145,17 @@ export const offerInputSchema = z.object({
 
 export const offerResponseSchema = z.object({ accept: z.boolean() });
 
+export const MEETUP_MAX_DAYS = 30;
+
+export const meetupInputSchema = z.object({
+  at: z.iso.datetime({ offset: true, error: 'Chọn ngày giờ hẹn' })
+    .refine((v) => new Date(v).getTime() > Date.now(), 'Giờ hẹn phải ở sau hiện tại')
+    .refine((v) => new Date(v).getTime() < Date.now() + MEETUP_MAX_DAYS * 864e5, `Chỉ hẹn được trong ${MEETUP_MAX_DAYS} ngày tới`),
+  place: z.string().trim().min(5, 'Nhập địa điểm cụ thể hơn').max(200),
+});
+
+export const meetupActionSchema = z.object({ action: z.enum(['accept', 'decline', 'cancel']) });
+
 export const REPORT_REASONS = [
   { value: 'fake', label: 'Hàng giả, hàng nhái' },
   { value: 'scam', label: 'Có dấu hiệu lừa đảo' },

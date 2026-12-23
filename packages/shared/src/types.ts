@@ -109,16 +109,20 @@ export interface Paginated<T> {
 
 export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'replaced';
 
+/** `cancelled`: một trong hai bên huỷ sau khi đã hẹn, hoặc người đề nghị rút lại */
+export type MeetupStatus = 'pending' | 'accepted' | 'declined' | 'replaced' | 'cancelled';
+
 export interface Message {
   id: string;
   conversationId: string;
   senderId: string;
-  type: 'text' | 'image' | 'offer';
+  type: 'text' | 'image' | 'offer' | 'meetup';
   /** Luôn có nội dung chữ, kể cả tin ảnh và trả giá, để hiện ở danh sách và thông báo */
   body: string;
   imageUrl: string | null;
   offerAmount: number | null;
   offerStatus: OfferStatus | null;
+  meetup: { at: string; place: string; status: MeetupStatus } | null;
   createdAt: string;
   readAt: string | null;
 }
@@ -364,7 +368,7 @@ export interface WantedPost {
 
 export interface AppNotification {
   id: string;
-  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing' | 'account' | 'saved_search' | 'question' | 'wanted';
+  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing' | 'account' | 'saved_search' | 'question' | 'wanted' | 'meetup';
   title: string;
   body: string;
   /** Đường dẫn trên web */

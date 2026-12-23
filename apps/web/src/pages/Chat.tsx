@@ -1,10 +1,11 @@
 import { LISTING_STATUS_LABEL, formatPrice, formatPriceShort, formatTime, timeAgo, type Conversation, type Message } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, Ban, BadgeCheck, Check, CheckCheck, Flag, HandCoins, ImageIcon, Loader2, MapPin, MessageCircle, MoreHorizontal, Search, Send, ShieldAlert, Smile, Tag, User,
+  ArrowLeft, Ban, BadgeCheck, CalendarClock, Check, CheckCheck, Flag, HandCoins, ImageIcon, Loader2, MapPin, MessageCircle, MoreHorizontal, Search, Send, ShieldAlert, Smile, Tag, User,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { MeetupBar, MeetupBubble, MeetupDialog } from '@/components/Meetup';
 import { Media } from '@/components/Media';
 import { listingHref } from '@/components/ProductCard';
 import { ReportDialog } from '@/components/ReportDialog';
@@ -108,7 +109,7 @@ function OfferBubble({ m, mine, conv }: { m: Message; mine: boolean; conv: Conve
 function Bubble({ m, mine, conv }: { m: Message; mine: boolean; conv: Conversation }) {
   return (
     <div className={cn('flex flex-col gap-1', mine ? 'items-end' : 'items-start')}>
-      {m.type === 'offer' ? <OfferBubble m={m} mine={mine} conv={conv} /> : m.type === 'image' && m.imageUrl ? (
+      {m.type === 'offer' ? <OfferBubble m={m} mine={mine} conv={conv} /> : m.type === 'meetup' && m.meetup ? <MeetupBubble m={m} meetup={m.meetup} mine={mine} conv={conv} /> : m.type === 'image' && m.imageUrl ? (
         <a href={img(m.imageUrl) ?? ''} target="_blank" rel="noopener noreferrer"><img src={img(m.imageUrl) ?? ''} alt="Ảnh trong tin nhắn" className="max-h-72 max-w-60 rounded-lg border border-line object-cover" /></a>
       ) : (
         <p className={cn('max-w-[78%] whitespace-pre-line rounded-lg px-4 py-2.5 text-sm [overflow-wrap:anywhere] lg:max-w-[60%]', mine ? 'rounded-br-xs bg-brand text-white' : 'rounded-bl-xs bg-muted/60')}>{withLinks(m.body)}</p>
@@ -122,7 +123,7 @@ function Bubble({ m, mine, conv }: { m: Message; mine: boolean; conv: Conversati
 
 const roundButton = 'flex size-10 shrink-0 items-center justify-center rounded-full text-fg-2 hover:bg-subtle hover:text-fg disabled:opacity-50';
 
-function Composer({ conv, onSent }: { conv: Conversation; onSent: (m: Message) => void }) {
+function Composer({ conv, onSent, onMeetup }: { conv: Conversation; onSent: (m: Message) => void; onMeetup?: () => void }) {
   const { token } = useAuth();
   const geo = usePosition();
   const [text, setText] = useState('');
@@ -172,6 +173,7 @@ function Composer({ conv, onSent }: { conv: Conversation; onSent: (m: Message) =
         <button type="button" className={roundButton} aria-label="Gửi vị trí" title="Gửi vị trí" disabled={sendingPlace} onClick={sharePlace}>
           {sendingPlace ? <Loader2 className="size-5 animate-spin" /> : <MapPin className="size-5" />}
         </button>
+        {onMeetup && <button type="button" className={roundButton} aria-label="Hẹn xem hàng" title="Hẹn xem hàng" onClick={onMeetup}><CalendarClock className="size-5" /></button>}
         <div className="relative ml-1 flex flex-1 items-end rounded-[22px] bg-subtle">
           <textarea
             ref={inputRef} value={text} rows={1} aria-label="Nội dung tin nhắn" placeholder="Nhập tin nhắn…"
@@ -200,6 +202,7 @@ function Thread({ conv }: { conv: Conversation }) {
   const { data: messages, isLoading } = useMessages(conv.id);
   const [typing, setTyping] = useState(false);
   const [offering, setOffering] = useState(Boolean((loc.state as { offer?: boolean } | null)?.offer));
+  const [meeting, setMeeting] = useState(false);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const block = useToggleBlock();
@@ -207,7 +210,7 @@ function Thread({ conv }: { conv: Conversation }) {
 
   const onSent = (m: Message) => {
     qc.setQueryData<Message[]>(['messages', conv.id], (old) => (old?.some((x) => x.id === m.id) ? old : [...(old ?? []), m]));
-    if (m.type === 'offer') void qc.invalidateQueries({ queryKey: ['messages', conv.id] });
+    if (m.type === 'offer' || m.type === 'meetup') void qc.invalidateQueries({ queryKey: ['messages', conv.id] });
     void qc.invalidateQueries({ queryKey: ['conversations'] });
   };
   const toBottom = () => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -243,6 +246,8 @@ function Thread({ conv }: { conv: Conversation }) {
   }, [messages]);
   const online = Date.now() - new Date(conv.other.lastActiveAt).getTime() < 15 * 60_000;
   const open = conv.listing.status === 'active';
+  const canMeet = open || conv.listing.status === 'reserved';
+  const upcoming = messages?.findLast((m) => m.meetup?.status === 'accepted' && new Date(m.meetup.at) > new Date());
   const menuItem = 'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left hover:bg-subtle';
 
   return (
@@ -282,6 +287,7 @@ function Thread({ conv }: { conv: Conversation }) {
           </div>
         ) : <span className="shrink-0 text-label-m text-fg-3">{LISTING_STATUS_LABEL[conv.listing.status]}</span>}
       </div>
+      {upcoming?.meetup && <MeetupBar meetup={upcoming.meetup} title={conv.listing.title} />}
       <div ref={scrollRef} onLoadCapture={toBottom} className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-page px-4 py-5 lg:px-5">
         {isLoading ? <div className="flex justify-center py-8"><Spinner /></div> : groups.map((g) => (
           <div key={g.day} className="space-y-3">
@@ -296,8 +302,9 @@ function Thread({ conv }: { conv: Conversation }) {
         ? <p className="border-t border-line bg-surface p-4 text-center text-body-s text-fg-2">Người này đã xoá tài khoản nên không nhắn tin tiếp được.</p>
         : conv.blockedByMe
         ? <p className="border-t border-line bg-surface p-4 text-center text-body-s text-fg-2">Bạn đã chặn người này. <button type="button" className="font-semibold text-link hover:underline" onClick={() => block.mutate({ id: conv.other.id, on: false })}>Bỏ chặn</button> để nhắn tin tiếp.</p>
-        : <Composer conv={conv} onSent={onSent} />}
+        : <Composer conv={conv} onSent={onSent} onMeetup={canMeet ? () => setMeeting(true) : undefined} />}
       {offering && open && <OfferDialog conv={conv} onSent={onSent} onClose={() => setOffering(false)} />}
+      {meeting && canMeet && <MeetupDialog conv={conv} onSent={onSent} onClose={() => setMeeting(false)} />}
       {reporting && <ReportDialog id={conv.role === 'buyer' ? conv.listing.id : conv.other.id} kind={conv.role === 'buyer' ? 'listing' : 'user'} onClose={() => setReporting(false)} />}
     </div>
   );

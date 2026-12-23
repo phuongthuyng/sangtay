@@ -43,6 +43,14 @@ export function formatTime(d: string | Date): string {
   return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`;
 }
 
+/** "15:00 Thứ Năm, 25/12" theo giờ Việt Nam, giống nhau dù chạy ở server hay trình duyệt */
+export function formatDateTime(d: string | Date): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(d)).map((x) => [x.type, x.value]));
+  return `${p.hour}:${p.minute} ${p.weekday}, ${p.day}/${p.month}`;
+}
+
 /** "0909123456" → "0909 •••• 56" (ẩn số khi chưa bấm "Hiện số") */
 export function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');

@@ -1,4 +1,4 @@
-import type { AppNotification, HomeData, ListingInput, ListingQuestion, Paginated, SavedSearch, WantedPost } from '@sangtay/shared';
+import type { AppNotification, HomeData, ListingInput, ListingQuestion, Message, Paginated, SavedSearch, WantedPost } from '@sangtay/shared';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -94,5 +94,45 @@ describe('Tin cần mua', () => {
     expect((await post('lan', `/wanted/${r.body.id}/close`)).status).toBe(200);
     const open = (await request(app).get('/api/wanted?pageSize=50')).body as Paginated<WantedPost>;
     expect(open.items.some((w) => w.id === r.body.id)).toBe(false);
+  });
+});
+
+describe('Hẹn xem hàng', () => {
+  const inHours = (h: number) => new Date(Date.now() + h * 36e5).toISOString();
+  const place = 'Highlands Coffee, 135 Nguyễn Huệ, Quận 1';
+  let conv = '';
+  const propose = async (who: string, at = inHours(24)) => post(who, `/conversations/${conv}/meetups`, { at, place });
+  const act = (who: string, id: string, action: string) => post(who, `/conversations/${conv}/meetups/${id}`, { action });
+  const statuses = async () => ((await get('khoa', `/conversations/${conv}/messages`)).body as Message[]).flatMap((m) => m.meetup?.status ?? []);
+
+  beforeAll(async () => { conv = (await post('khoa', '/conversations', { listingId: ids[10] })).body.id; });
+
+  it('chỉ nhận giờ hẹn trong tương lai gần và người trong cuộc trò chuyện', async () => {
+    expect((await propose('khoa', inHours(-1))).status).toBe(400);
+    expect((await propose('khoa', inHours(24 * 60))).status).toBe(400);
+    expect((await propose('lan')).status).toBe(403);
+  });
+
+  it('người nhận chốt lịch, người đề nghị không tự chốt được', async () => {
+    const m = (await propose('khoa')).body as Message;
+    expect(m).toMatchObject({ type: 'meetup', meetup: { place, status: 'pending' } });
+    await vi.waitFor(async () => expect((await notifications('hung', 'meetup'))[0]!.title).toContain('hẹn xem hàng'));
+    expect((await act('khoa', m.id, 'accept')).status).toBe(409);
+    expect((await act('hung', m.id, 'cancel')).status).toBe(409);
+    expect((await act('hung', m.id, 'accept')).body.meetup.status).toBe('accepted');
+    expect((await act('hung', m.id, 'decline')).status).toBe(409);
+  });
+
+  it('lịch mới thay lịch cũ, lịch đã chốt thì bên nào cũng huỷ được', async () => {
+    const m = (await propose('hung', inHours(48))).body as Message;
+    expect(await statuses()).toEqual(['replaced', 'pending']);
+    await act('khoa', m.id, 'accept');
+    expect((await act('khoa', m.id, 'cancel')).body.meetup.status).toBe('cancelled');
+  });
+
+  it('quá giờ thì không trả lời được nữa', async () => {
+    const m = (await propose('khoa')).body as Message;
+    await db.update(schema.messages).set({ meetupAt: new Date(Date.now() - 1000) }).where(eq(schema.messages.id, m.id));
+    expect((await act('hung', m.id, 'accept')).status).toBe(409);
   });
 });

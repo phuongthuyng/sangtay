@@ -146,13 +146,16 @@ export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   conversationId: uuid('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
   senderId: uuid('sender_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['text', 'image', 'offer'] }).notNull().default('text'),
+  type: text('type', { enum: ['text', 'image', 'offer', 'meetup'] }).notNull().default('text'),
   body: text('body').notNull(),
   imageUrl: text('image_url'),
   offerAmount: bigint('offer_amount', { mode: 'number' }),
   offerStatus: text('offer_status', { enum: ['pending', 'accepted', 'declined', 'replaced'] }),
   /** Giá đã đồng ý chỉ giữ đến lúc này */
   offerExpiresAt: timestamp('offer_expires_at', { withTimezone: true }),
+  meetupAt: timestamp('meetup_at', { withTimezone: true }),
+  meetupPlace: text('meetup_place'),
+  meetupStatus: text('meetup_status', { enum: ['pending', 'accepted', 'declined', 'replaced', 'cancelled'] }),
   createdAt: createdAt(),
   readAt: timestamp('read_at', { withTimezone: true }),
 }, (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)]);
@@ -284,7 +287,7 @@ export const paymentEvents = pgTable('payment_events', {
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing', 'account', 'saved_search', 'question', 'wanted'] }).notNull(),
+  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing', 'account', 'saved_search', 'question', 'wanted', 'meetup'] }).notNull(),
   title: text('title').notNull(),
   body: text('body').notNull(),
   link: text('link'),

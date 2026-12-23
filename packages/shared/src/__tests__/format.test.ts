@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPrice, formatPriceShort, maskPhone, slugify, timeAgo } from '../format';
+import { formatDateTime, formatPrice, formatPriceShort, maskPhone, slugify, timeAgo } from '../format';
 import { listingInputSchema } from '../schemas';
 
 describe('format', () => {
@@ -14,6 +14,9 @@ describe('format', () => {
     expect(timeAgo(new Date('2026-12-10T09:59:30Z'), now)).toBe('Vừa xong');
     expect(timeAgo(new Date('2026-12-10T09:45:00Z'), now)).toBe('15 phút trước');
     expect(timeAgo(new Date('2026-12-09T08:00:00Z'), now)).toBe('Hôm qua');
+  });
+  it('ngày giờ hẹn theo giờ Việt Nam', () => {
+    expect(formatDateTime('2026-12-24T08:05:00Z')).toBe('15:05 Thứ Năm, 24/12');
   });
   it('che số điện thoại và tạo slug không dấu', () => {
     expect(maskPhone('0909123456')).toBe('0909 •••• 56');

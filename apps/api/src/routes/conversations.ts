@@ -1,7 +1,7 @@
 import {
-  formatPrice, imageMessageSchema, messageInputSchema, offerInputSchema, offerResponseSchema, OFFER_VALID_HOURS, startConversationSchema, type Conversation,
+  formatDateTime, formatPrice, imageMessageSchema, meetupActionSchema, meetupInputSchema, messageInputSchema, offerInputSchema, offerResponseSchema, OFFER_VALID_HOURS, startConversationSchema, type Conversation,
 } from '@sangtay/shared';
-import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, requireAuth } from '../lib/auth';
@@ -133,6 +133,46 @@ conversationsRouter.post('/:id/offers/:messageId/respond', async (req, res) => {
   void notify([m.senderId], {
     type: 'offer', title: `${me(req).name} ${accept ? 'đồng ý' : 'từ chối'} giá ${formatPrice(m.offerAmount)}`,
     body: l?.title ?? '', link: `/chat/${c.id}`, data: { conversationId: c.id },
+  });
+  res.json(toMessage(m));
+});
+
+/** Hẹn gặp xem hàng: như trả giá, đề nghị mới thay cho lịch hẹn trước đó */
+conversationsRouter.post('/:id/meetups', async (req, res) => {
+  const user = me(req);
+  const c = await loadConv(param(req, 'id'), user.id);
+  const input = parse(meetupInputSchema, req.body);
+  const [l] = await db.select().from(L).where(eq(L.id, c.listingId));
+  if (!l || !(isOnSale(l) || l.status === 'reserved')) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
+  await assertNotBlocked(c.buyerId, c.sellerId);
+  await db.update(M).set({ meetupStatus: 'replaced' }).where(and(eq(M.conversationId, c.id), inArray(M.meetupStatus, ['pending', 'accepted'])));
+  const at = new Date(input.at);
+  const msg = await sendMessage(c.id, user.id, `Hẹn xem hàng ${formatDateTime(at)} tại ${input.place}`, { type: 'meetup', meetupAt: at, meetupPlace: input.place, meetupStatus: 'pending' });
+  emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
+  void notify([c.buyerId === user.id ? c.sellerId : c.buyerId], {
+    type: 'meetup', title: `${user.name} hẹn xem hàng ${formatDateTime(at)}`, body: `${l.title} · ${input.place}`, link: `/chat/${c.id}`, data: { conversationId: c.id },
+  });
+  res.status(201).json(msg);
+});
+
+const MEETUP_DONE = { accept: 'đồng ý lịch hẹn', decline: 'từ chối lịch hẹn', cancel: 'huỷ lịch hẹn' } as const;
+
+conversationsRouter.post('/:id/meetups/:messageId', async (req, res) => {
+  const user = me(req);
+  const c = await loadConv(param(req, 'id'), user.id);
+  const { action } = parse(meetupActionSchema, req.body);
+  const messageId = param(req, 'messageId');
+  if (!/^[0-9a-f-]{36}$/i.test(messageId)) throw notFound('Lịch hẹn không tồn tại');
+  // người nhận trả lời khi còn chờ; huỷ thì người đề nghị rút lại được ngay, còn khi đã chốt thì cả hai bên đều huỷ được
+  const allowed = action === 'cancel'
+    ? or(eq(M.meetupStatus, 'accepted'), and(eq(M.meetupStatus, 'pending'), eq(M.senderId, user.id)))
+    : and(eq(M.meetupStatus, 'pending'), ne(M.senderId, user.id));
+  const [m] = await db.update(M).set({ meetupStatus: action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'cancelled' })
+    .where(and(eq(M.id, messageId), eq(M.conversationId, c.id), allowed, gt(M.meetupAt, new Date()))).returning();
+  if (!m) throw new HttpError(409, 'Lịch hẹn này không còn hiệu lực');
+  emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
+  void notify([c.buyerId === user.id ? c.sellerId : c.buyerId], {
+    type: 'meetup', title: `${user.name} ${MEETUP_DONE[action]}`, body: `${formatDateTime(m.meetupAt!)} · ${m.meetupPlace}`, link: `/chat/${c.id}`, data: { conversationId: c.id },
   });
   res.json(toMessage(m));
 });

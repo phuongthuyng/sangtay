@@ -13,6 +13,7 @@ const { conversations: C, messages: M, listings: L, users: U } = schema;
 export const toMessage = (m: typeof M.$inferSelect): Message => ({
   id: m.id, conversationId: m.conversationId, senderId: m.senderId, type: m.type, body: m.body,
   imageUrl: m.imageUrl, offerAmount: m.offerAmount, offerStatus: m.offerStatus,
+  meetup: m.meetupAt && m.meetupStatus ? { at: iso(m.meetupAt), place: m.meetupPlace ?? '', status: m.meetupStatus } : null,
   createdAt: iso(m.createdAt), readAt: m.readAt ? iso(m.readAt) : null,
 });
 
@@ -32,7 +33,7 @@ export async function loadConv(id: string, userId: string) {
   return c;
 }
 
-type Extra = Pick<typeof M.$inferInsert, 'type' | 'imageUrl' | 'offerAmount' | 'offerStatus'>;
+type Extra = Pick<typeof M.$inferInsert, 'type' | 'imageUrl' | 'offerAmount' | 'offerStatus' | 'meetupAt' | 'meetupPlace' | 'meetupStatus'>;
 
 export async function sendMessage(conversationId: string, senderId: string, body: string, extra: Extra = {}) {
   const c = await loadConv(conversationId, senderId);
