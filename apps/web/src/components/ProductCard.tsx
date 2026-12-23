@@ -26,7 +26,7 @@ function SaveButton({ listing, className }: { listing: ListingCard; className?: 
       }}
       className={cn('flex size-8 items-center justify-center rounded-full bg-white/95 shadow-sm transition hover:scale-105', className)}
     >
-      <Heart className={cn('size-4', on ? 'fill-danger text-danger' : 'text-fg')} />
+      <Heart className={cn('size-4', on ? 'fill-danger text-danger' : 'text-[#141925]')} />
     </button>
   );
 }

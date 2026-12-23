@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens đồng bộ Figma (Color / Spacing & Radius / Text styles) */
 @theme {
@@ -93,6 +94,28 @@
 
 @utility container-page { width: 100%; max-width: 1232px; margin-inline: auto; padding-inline: 16px; }
 @utility scrollbar-none { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* Nền theo màu riêng của danh mục (--tint-a, --tint-b); nền tối dùng bản trầm của cùng màu */
+@utility cat-tint {
+  background: linear-gradient(135deg, var(--tint-a), var(--tint-b));
+  color: color-mix(in oklab, var(--tint-b) 45%, #141925);
+  .dark & {
+    background: linear-gradient(135deg, color-mix(in oklab, var(--tint-b) 14%, #141925), color-mix(in oklab, var(--tint-b) 30%, #141925));
+    color: var(--tint-b);
+  }
+}
+
+/* Khối trang chủ trượt nhẹ vào khi cuộn tới; trình duyệt chưa hỗ trợ thì hiện ngay */
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(28px); } }
 
 /* Thanh trượt khoảng giá: hai input chồng lên nhau, chỉ núm kéo nhận chuột */
 @utility range-thumb {
