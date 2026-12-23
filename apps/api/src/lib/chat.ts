@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { emitToUsers } from '../realtime';
 import { assertNotBlocked } from './blocks';
+import { assertNotDeleted } from './deleteAccount';
 import { forbidden, notFound } from './http';
 import { notifyNewMessage } from './notify';
 import { iso } from './queries';
@@ -36,6 +37,7 @@ type Extra = Pick<typeof M.$inferInsert, 'type' | 'imageUrl' | 'offerAmount' | '
 export async function sendMessage(conversationId: string, senderId: string, body: string, extra: Extra = {}) {
   const c = await loadConv(conversationId, senderId);
   await assertNotBlocked(c.buyerId, c.sellerId);
+  await assertNotDeleted(c.buyerId, c.sellerId);
   const [m] = await db.insert(M).values({ conversationId, senderId, body, ...extra }).returning();
   await db.update(C).set({ updatedAt: new Date() }).where(eq(C.id, conversationId));
   const msg = toMessage(m!);

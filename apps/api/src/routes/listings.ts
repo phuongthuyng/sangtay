@@ -142,7 +142,7 @@ listingsRouter.get('/:id', optionalAuth, async (req, res) => {
   if (viewerId !== l.sellerId) await db.update(L).set({ views: sql`${L.views} + 1` }).where(eq(L.id, l.id));
   const [images, seller, [fav], [stats], agreedPrice] = await Promise.all([
     db.select({ url: LI.url }).from(LI).where(eq(LI.listingId, l.id)).orderBy(asc(LI.position)),
-    getPublicUser(l.sellerId, viewerId),
+    getPublicUser(l.sellerId, viewerId, { allowDeleted: true }),
     viewerId
       ? db.select({ x: sql<number>`1` }).from(F).where(and(eq(F.listingId, l.id), eq(F.userId, viewerId)))
       : Promise.resolve([]),

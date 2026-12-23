@@ -215,6 +215,11 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự').max(100),
 });
 
+export const deleteAccountSchema = z.object({
+  /** Bỏ trống với tài khoản chỉ đăng nhập bằng Google */
+  password: z.string().max(100).optional(),
+});
+
 export const pushTokenSchema = z.object({
   token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/, 'Push token không hợp lệ'),
   platform: z.enum(['ios', 'android', 'web']).default('android'),

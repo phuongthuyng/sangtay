@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {
-  changePasswordSchema, forgotPasswordSchema, googleLoginSchema, loginSchema, profileUpdateSchema, pushTokenSchema,
+  changePasswordSchema, deleteAccountSchema, forgotPasswordSchema, googleLoginSchema, loginSchema, profileUpdateSchema, pushTokenSchema,
   registerSchema, resetPasswordSchema, type Me,
 } from '@sangtay/shared';
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
@@ -8,6 +8,7 @@ import { Router, type Request } from 'express';
 import { db, schema, type DB } from '../db';
 import { env } from '../env';
 import { BANNED_MESSAGE, hashPassword, me, requireAuth, signToken, verifyPassword } from '../lib/auth';
+import { deleteAccount } from '../lib/deleteAccount';
 import { verifyGoogleIdToken } from '../lib/google';
 import { badRequest, HttpError, notFound, parse } from '../lib/http';
 import { mailTemplates, sendMail } from '../lib/mail';
@@ -25,7 +26,7 @@ export const toMe = (u: UserRow): Me => ({
   id: u.id, name: u.name, phone: u.phone, email: u.email, avatarUrl: u.avatarUrl, province: u.province,
   district: u.district, bio: u.bio, verified: u.verified, isShop: u.isShop, walletBalance: u.walletBalance, joinedAt: iso(u.createdAt),
   role: u.role, showPhone: u.showPhone, verificationPending: Boolean(u.verificationRequestedAt) && !u.verified,
-  hasPassword: Boolean(u.passwordHash), googleLinked: Boolean(u.googleId),
+  hasPassword: Boolean(u.passwordHash), googleLinked: Boolean(u.googleId), isDemo: u.isDemo,
 });
 
 const session = (u: UserRow) => ({ token: signToken({ id: u.id, name: u.name }, u.tokenVersion), user: toMe(u) });
@@ -105,7 +106,7 @@ authRouter.post('/forgot-password', async (req, res) => {
   forgotPerIp.take(clientIp(req));
   forgotPerEmail.take(email.toLowerCase());
   const [u] = await db.select().from(U).where(eq(U.email, email.toLowerCase())).limit(1);
-  if (u) {
+  if (u && !u.isDemo) {
     const token = crypto.randomBytes(32).toString('base64url');
     await db.insert(PR).values({ userId: u.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 30 * 60_000) });
     const link = `${env.webUrl}/dat-lai-mat-khau?token=${token}`;
@@ -144,6 +145,18 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
   }
   const [u] = await db.update(U).set(input).where(eq(U.id, me(req).id)).returning();
   res.json(toMe(u!));
+});
+
+authRouter.delete('/me', requireAuth, async (req, res) => {
+  const { password } = parse(deleteAccountSchema, req.body);
+  const [u] = await db.select().from(U).where(eq(U.id, me(req).id));
+  if (!u) throw notFound('Tài khoản không tồn tại');
+  assertNotDemo(u);
+  const error = u.passwordHash ? await checkPassword(req, u, password ?? '') : null;
+  if (error) throw badRequest(error, { password: error });
+  await deleteAccount(u.id);
+  disconnectUser(u.id);
+  res.json({ ok: true });
 });
 
 /** Đổi mật khẩu, trả về phiên mới vì phiên cũ hết hiệu lực (tài khoản Google chưa có mật khẩu thì đặt mới không cần mật khẩu cũ) */

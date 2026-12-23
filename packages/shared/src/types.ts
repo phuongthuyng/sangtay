@@ -48,6 +48,8 @@ export interface Me {
   verificationPending: boolean;
   joinedAt: string;
   hasPassword: boolean;
+  /** Tài khoản dùng thử: không đổi mật khẩu hay xoá được */
+  isDemo: boolean;
   googleLinked: boolean;
 }
 
@@ -124,7 +126,7 @@ export interface Message {
 export interface Conversation {
   id: string;
   listing: Pick<ListingCard, 'id' | 'slug' | 'title' | 'price' | 'image' | 'status' | 'negotiable'>;
-  other: Pick<PublicUser, 'id' | 'name' | 'avatarUrl' | 'lastActiveAt' | 'verified'>;
+  other: Pick<PublicUser, 'id' | 'name' | 'avatarUrl' | 'lastActiveAt' | 'verified'> & { deleted: boolean };
   role: 'buyer' | 'seller';
   /** Người đang xem đã chặn đối phương */
   blockedByMe: boolean;

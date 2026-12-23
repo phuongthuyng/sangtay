@@ -48,9 +48,9 @@ export async function countListings(where?: SQL) {
   return Number(r?.n ?? 0);
 }
 
-export async function getPublicUser(id: string, viewerId?: string): Promise<PublicUser> {
+export async function getPublicUser(id: string, viewerId?: string, opts: { allowDeleted?: boolean } = {}): Promise<PublicUser> {
   const [u] = await db.select().from(U).where(eq(U.id, id));
-  if (!u) throw notFound('Không tìm thấy người dùng');
+  if (!u || (u.deletedAt && !opts.allowDeleted)) throw notFound('Không tìm thấy người dùng');
   const [stats] = await db.select({
     ratingAvg: sql<number>`coalesce((select avg(rating)::float from reviews r where r.seller_id = ${id}), 0)`,
     ratingCount: sql<number>`(select count(*)::int from reviews r where r.seller_id = ${id})`,
