@@ -26,7 +26,8 @@
 - Tìm kiếm không dấu (“iphone 14”, “xe may”), lọc theo danh mục, khu vực, khoảng giá, tình trạng, thương hiệu, người bán xác thực, giao hàng; gợi ý khi gõ; sắp xếp theo giá / mới nhất / **gần tôi nhất**
 - **Tin gần bạn**: bật định vị → tin trong bán kính 2–30 km, hiển thị khoảng cách; bản đồ khu vực (Goong Maps) ở trang chi tiết
 - Trang chi tiết: gallery, thông số theo danh mục, thông tin người bán (đánh giá, đã bán, hoạt động gần nhất), tin tương tự
-- Lưu tin yêu thích, chat với người bán (câu hỏi nhanh, đang nhập…, đã xem — realtime), **trả giá ngay trong chat**, gửi ảnh và vị trí
+- Lưu tin yêu thích, chat với người bán (câu hỏi nhanh, đang nhập…, đã xem — realtime), **trả giá ngay trong chat**, **hẹn giờ xem hàng** và lưu vào lịch, gửi ảnh và vị trí
+- So sánh tối đa 4 tin cùng danh mục theo giá, tình trạng, thông số và người bán
 - **Mua ngay – thanh toán đảm bảo**: trả qua **VNPay** (thẻ ATM/Visa/QR) hoặc **chuyển khoản VietQR** (đơn tự xác nhận khi ngân hàng báo có qua webhook SePay/Casso) hoặc COD; Sang Tay giữ tiền đến khi người mua bấm “Đã nhận hàng”; mã giảm giá, giao tận nơi hoặc hẹn gặp trực tiếp; đơn chưa trả tự huỷ sau 30 phút; đánh giá người bán sau khi hoàn tất
 - Đăng nhập bằng **Google**, quên mật khẩu qua **email** (Resend), nhận **push notification** khi có tin nhắn / đơn hàng mới (Expo Notifications)
 - **Lưu tìm kiếm** và nhận thông báo khi có tin mới khớp; **hỏi đáp công khai** dưới tin; đăng tin **cần mua** để người bán chào hàng
@@ -40,6 +41,7 @@
 - Ví có lịch sử giao dịch và yêu cầu rút tiền
 
 **An toàn & quản trị**
+- Giới hạn số lần nhập sai mật khẩu, đổi mật khẩu thì đăng xuất các thiết bị khác, tự xoá tài khoản
 - Chặn người dùng, tố cáo tin hoặc tài khoản, đánh giá hai chiều giữa người mua và người bán
 - Trang quản trị: xử lý tố cáo, phân xử khiếu nại, duyệt rút tiền và yêu cầu xác thực, khoá tài khoản
 
@@ -80,6 +82,8 @@ flowchart LR
 - **Một nguồn sự thật cho dữ liệu**: zod schema trong `packages/shared` dùng để validate ở API *và* ở form web/mobile; lỗi trả về theo từng trường bằng tiếng Việt.
 - **Thanh toán đảm bảo trong transaction** (`SELECT … FOR UPDATE`): khoá tin khi đặt, ghi nhận thanh toán **idempotent** (bảng `payment_events` unique theo provider + mã giao dịch) nên IPN VNPay gọi lại hay webhook ngân hàng gửi trùng đều an toàn; kiểm tra đúng số tiền; hoàn tiền vào ví nếu tiền về sau khi đơn đã huỷ.
 - **Đơn hàng không bị treo**: mỗi trạng thái có hạn xử lý (`deadline_at`), tác vụ nền tự huỷ, hoàn tiền hoặc hoàn tất khi quá hạn; mọi thay đổi số dư đi qua sổ giao dịch `wallet_transactions` trong cùng transaction với đơn.
+- **Phiên đăng nhập thu hồi được**: JWT mang số phiên bản so với cột `token_version`, tăng khi đổi mật khẩu hoặc xoá tài khoản; kết nối Socket.IO đang mở cũng bị ngắt.
+- **Xoá tài khoản là ẩn danh hoá**: gỡ thông tin cá nhân nhưng giữ dòng dữ liệu, nên đơn hàng, đánh giá và tin nhắn của người còn lại không mất.
 - **VNPay v2.1.0**: ký HMAC-SHA512 trên tham số đã sắp xếp, xác minh chữ ký ở cả IPN lẫn return URL, mã phản hồi IPN chuẩn (`00/01/02/04/97`); app mobile mở cổng bằng `WebBrowser.openAuthSessionAsync` và nhận kết quả qua deep link `sangtay://`.
 - **Vị trí an toàn**: toạ độ tin được làm tròn ~200 m trước khi lưu; khoảng cách tính bằng haversine trong SQL; key Goong REST chỉ nằm ở server.
 - **Tìm kiếm tiếng Việt không dấu** bằng cột `search_text` đã bỏ dấu + ILIKE theo từng từ.
@@ -134,11 +138,12 @@ Neon (Postgres) · Cloudinary (ảnh) · Render (API + WebSocket, [`render.yaml`
 |---|---|---|
 | POST | `/api/auth/register` · `/api/auth/login` · `/api/auth/google` | Đăng ký / đăng nhập (SĐT, email hoặc Google ID token) → JWT |
 | POST | `/api/auth/forgot-password` · `/reset-password` · `/change-password` · `/push-token` | Quên mật khẩu qua email, đổi mật khẩu, đăng ký Expo push token |
+| GET/PATCH/DELETE | `/api/auth/me` | Hồ sơ của tôi, sửa hồ sơ, xoá tài khoản |
 | GET | `/api/listings` | Tìm kiếm: `q, category, province, minPrice, maxPrice, condition, shipping, sort (nearest…), lat, lng, radiusKm, page` |
 | GET | `/api/listings/home` | Dữ liệu trang chủ (tin ưu tiên, tin mới, tin gần bạn khi có `lat,lng`, số tin theo danh mục) |
 | GET/POST/PUT/DELETE | `/api/listings/:id` | Chi tiết, đăng, sửa, xoá tin · `PATCH /:id/status` · `POST /:id/renew` · `POST/DELETE /:id/favorite` |
 | GET | `/api/me/listings` · `/api/me/listings/stats` · `/api/me/favorites` | Quản lý tin của tôi |
-| GET/POST | `/api/conversations` · `/:id/messages` · `/:id/images` · `/:id/offers` · `/:id/offers/:messageId/respond` · `/:id/read` | Chat, trả giá |
+| GET/POST | `/api/conversations` · `/:id/messages` · `/:id/images` · `/:id/offers` · `/:id/offers/:messageId/respond` · `/:id/meetups` · `/:id/meetups/:messageId` · `/:id/read` | Chat, trả giá, hẹn xem hàng |
 | GET | `/api/listings/facets` · `/suggest` · `/price-suggestion` | Số tin theo bộ lọc, gợi ý từ khoá, gợi ý giá |
 | GET/POST | `/api/notifications` · `/unread-count` · `/read` · `/:id/read` | Thông báo trong ứng dụng |
 | POST/DELETE | `/api/users/:id/follow` | Theo dõi người bán |
