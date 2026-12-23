@@ -1,8 +1,9 @@
 import { PAYMENT_METHODS, formatPrice } from '@sangtay/shared';
-import { CheckCircle2, Home, MessageCircle, Package } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { Media } from '@/components/Media';
-import { Button, Card, Spinner } from '@/components/ui';
+import { OrderSteps } from '@/components/OrderSteps';
+import { Button, Spinner } from '@/components/ui';
 import { useOrder } from '@/lib/queries';
 
 export default function OrderSuccess() {
@@ -10,29 +11,40 @@ export default function OrderSuccess() {
   const { data: o, isLoading } = useOrder(id);
   const nav = useNavigate();
   if (isLoading || !o) return <div className="flex justify-center py-24"><Spinner /></div>;
+  const meetup = o.deliveryMethod === 'meetup';
+  const unpaid = o.status === 'pending_payment';
+  const message = unpaid ? 'Thanh toán trong 30 phút để giữ sản phẩm.'
+    : o.paymentMethod === 'cod' ? (meetup ? 'Nhắn người bán để hẹn giờ và địa điểm. Bạn trả tiền khi nhận hàng.' : 'Người bán sẽ sớm gửi hàng. Bạn trả tiền khi nhận hàng.')
+      : `Tiền của bạn đang được Sang Tay giữ an toàn. ${meetup ? 'Nhắn người bán để hẹn giờ và địa điểm.' : 'Người bán sẽ sớm gửi hàng cho bạn.'}`;
+  const rows = [
+    ['Mã đơn hàng', `#${o.code}`],
+    ['Phương thức', PAYMENT_METHODS.find((m) => m.value === o.paymentMethod)?.label ?? 'Ví Sang Tay'],
+    [meetup ? 'Nhận hàng' : 'Giao đến', o.shippingAddress],
+  ];
   return (
-    <div className="container-page max-w-xl py-12">
-      <Card className="space-y-6 p-8 text-center">
-        <span className="mx-auto flex size-20 items-center justify-center rounded-full bg-success-subtle text-success"><CheckCircle2 className="size-11" /></span>
+    <div className="container-page flex justify-center py-10 sm:py-14">
+      <div className="w-full max-w-[560px] space-y-6 rounded-xl bg-surface p-6 text-center shadow-md sm:p-10">
+        <span className="mx-auto flex size-[88px] items-center justify-center rounded-full bg-success-subtle"><span className="flex size-[60px] items-center justify-center rounded-full bg-success text-white"><Check className="size-8" /></span></span>
         <div>
           <h1 className="text-h1">Đặt hàng thành công!</h1>
-          <p className="mt-2 text-fg-2">{o.status === 'pending_payment' ? 'Vui lòng chuyển khoản để người bán gửi hàng.' : `${o.counterpart.name} sẽ sớm gửi hàng cho bạn. Tiền được Sang Tay giữ đến khi bạn xác nhận đã nhận hàng.`}</p>
+          <p className="mx-auto mt-3 max-w-[460px] text-body-l text-fg-2">{message}</p>
         </div>
-        <div className="flex items-center gap-4 rounded-md bg-subtle p-4 text-left">
-          <Media src={o.listing.image} category="dien-thoai" alt="" className="size-16 rounded-md" />
-          <div className="min-w-0 flex-1">
-            <p className="line-clamp-1 text-label-m">{o.listing.title}</p>
-            <p className="text-caption text-fg-3">Mã đơn <b className="text-fg">{o.code}</b> · {PAYMENT_METHODS.find((m) => m.value === o.paymentMethod)?.label ?? 'Ví Sang Tay'}</p>
-            <p className="text-label-m text-price">{formatPrice(o.total)}</p>
+        <div className="space-y-3 rounded-lg bg-subtle p-5 text-left text-sm">
+          <div className="flex items-center gap-3">
+            <Media src={o.listing.image} category="dien-thoai" alt="" className="size-14 rounded-md" />
+            <div className="min-w-0"><p className="line-clamp-1 text-label-m">{o.listing.title}</p><p className="text-body-s text-fg-2">Người bán: {o.counterpart.name}</p></div>
           </div>
+          <dl className="space-y-3">
+            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-6"><dt className="shrink-0 text-fg-2">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
+            <div className="flex items-center justify-between gap-6"><dt className="text-fg-2">Tổng thanh toán</dt><dd className="text-price-m text-price">{formatPrice(o.total)}</dd></div>
+          </dl>
         </div>
-        {o.status === 'pending_payment' && <Button block size="lg" onClick={() => nav(`/don-hang/${o.id}`)}>Thanh toán ngay</Button>}
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Button variant="outline" icon={<Package className="size-4" />} onClick={() => nav(`/don-hang/${o.id}`)}>Xem đơn</Button>
-          <Button variant="outline" icon={<MessageCircle className="size-4" />} onClick={() => nav('/chat')}>Nhắn người bán</Button>
-          <Button icon={<Home className="size-4" />} onClick={() => nav('/')}>Về trang chủ</Button>
+        <OrderSteps order={o} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button variant="outline" size="lg" onClick={() => nav('/')}>Về trang chủ</Button>
+          <Button size="lg" onClick={() => nav(`/don-hang/${o.id}`)}>{unpaid ? 'Thanh toán ngay' : 'Theo dõi đơn hàng'}</Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

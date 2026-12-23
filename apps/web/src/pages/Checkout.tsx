@@ -1,18 +1,74 @@
-import { PAYMENT_METHODS, SHIPPING_FEE, formatPrice, orderInputSchema, serviceFee, type Order } from '@sangtay/shared';
+import {
+  DELIVERY_METHODS, PAYMENT_METHODS, SHIPPING_FEE, formatPrice, orderInputSchema, serviceFee, voucherDiscount, type DeliveryMethod, type Order, type PaymentMethod,
+} from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Lock, QrCode, ShieldCheck, Truck } from 'lucide-react';
-import { useState } from 'react';
+import { Lock, MapPin, ShieldCheck, Tag, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Media } from '@/components/Media';
-import { Breadcrumb } from '@/components/nav';
-import { Avatar, Button, Card, Field, Input, Spinner, Textarea } from '@/components/ui';
+import { Button, Card, Field, Input, Radio, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useFeatures } from '@/lib/meta';
-import { useListing } from '@/lib/queries';
+import { useListing, useOrders, useVouchers } from '@/lib/queries';
 
-const ICONS = { vnpay: CreditCard, bank: QrCode, cod: Truck } as const;
+const LOGO: Record<PaymentMethod, { text: string; className: string }> = {
+  vnpay: { text: 'VN', className: 'bg-[#0055a5]' },
+  bank: { text: 'QR', className: 'bg-[#d2232a]' },
+  cod: { text: 'COD', className: 'bg-[#2f3747]' },
+};
+
+function Option({ selected, disabled, onSelect, logo, title, hint, extra }: { selected: boolean; disabled?: boolean; onSelect: () => void; logo?: ReactNode; title: string; hint: string; extra?: ReactNode }) {
+  return (
+    <button type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onSelect}
+      className={cn('flex w-full items-center gap-3.5 rounded-lg border p-4 text-left transition disabled:opacity-50', selected ? 'border-brand bg-brand-subtle' : 'border-line hover:border-line-strong')}>
+      <Radio checked={selected} />
+      {logo}
+      <span className="min-w-0 flex-1"><span className="block text-label-m">{title}</span><span className="block text-body-s text-fg-2">{hint}</span></span>
+      {extra && <span className="shrink-0 text-label-m">{extra}</span>}
+    </button>
+  );
+}
+
+function VoucherBox({ amount, shippingFee, applied, onApply, disabledReason, error }: { amount: number; shippingFee: number; applied: string; onApply: (code: string) => void; disabledReason?: string; error?: string }) {
+  const { data = [] } = useVouchers();
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState('');
+  const available = data.filter((v) => !v.used && voucherDiscount(v, amount, shippingFee) > 0);
+  const apply = (raw: string) => {
+    const c = raw.trim().toUpperCase();
+    const v = data.find((x) => x.code === c);
+    if (!c) return;
+    if (!v) return setProblem('Mã không tồn tại hoặc đã hết hạn');
+    if (v.used) return setProblem('Bạn đã dùng mã này');
+    if (voucherDiscount(v, amount, shippingFee) <= 0) return setProblem(`Chưa đủ điều kiện: ${v.description}`);
+    setProblem('');
+    setCode('');
+    onApply(c);
+  };
+  if (disabledReason) return <p className="rounded-md border border-dashed border-line-strong px-3 py-2.5 text-body-s text-fg-2">{disabledReason}</p>;
+  if (applied) return (
+    <p className="flex items-center gap-2 rounded-md border border-dashed border-brand bg-brand-subtle px-3 py-2.5 text-label-m text-fg-brand">
+      <Tag className="size-4" /><span className="flex-1">{applied}</span><button type="button" aria-label="Bỏ mã giảm giá" onClick={() => onApply('')}><X className="size-4" /></button>
+    </p>
+  );
+  return (
+    <div className="space-y-2">
+      <form className="flex items-center gap-2 rounded-md border border-dashed border-line-strong px-3 focus-within:border-brand" onSubmit={(e) => { e.preventDefault(); apply(code); }}>
+        <Tag className="size-4 shrink-0 text-fg-brand" />
+        <input value={code} onChange={(e) => { setCode(e.target.value); setProblem(''); }} placeholder="Nhập mã giảm giá" aria-label="Mã giảm giá" className="h-11 min-w-0 flex-1 bg-transparent text-sm uppercase outline-none placeholder:normal-case placeholder:text-fg-3" />
+        <button type="submit" className="text-label-m text-fg-brand">Áp dụng</button>
+      </form>
+      {(problem || error) && <p className="text-caption text-danger-fg">{problem || error}</p>}
+      {available.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {available.map((v) => <button key={v.code} type="button" title={v.description} onClick={() => apply(v.code)} className="rounded-full border border-line px-2.5 py-1 text-label-s hover:border-brand hover:text-fg-brand">{v.code} · giảm {formatPrice(voucherDiscount(v, amount, shippingFee))}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Checkout() {
   const { listingId } = useParams();
@@ -20,17 +76,31 @@ export default function Checkout() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { data: l, isLoading } = useListing(listingId);
+  const lastOrder = useOrders('buyer').data?.find((o) => o.deliveryMethod === 'shipping');
   const features = useFeatures();
-  const [method, setMethod] = useState<'vnpay' | 'bank' | 'cod'>('vnpay');
-  const available = (m: 'vnpay' | 'bank' | 'cod') =>
-    m === 'cod' || !features || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
-  const [form, setForm] = useState({
-    shippingName: user?.name ?? '', shippingPhone: user?.phone ?? '',
-    shippingAddress: user?.district ? `, ${user.district}, ${user.province}` : '', note: '',
-  });
+  const available = (m: PaymentMethod) => m === 'cod' || !features || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
+  const [method, setMethod] = useState<PaymentMethod>('vnpay');
+  const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
+  const [voucher, setVoucher] = useState('');
+  const [edited, setEdited] = useState<{ shippingName?: string; shippingPhone?: string; shippingAddress?: string }>({});
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const vouchers = useVouchers().data;
+
+  const contact = {
+    shippingName: edited.shippingName ?? lastOrder?.shippingName ?? user?.name ?? '',
+    shippingPhone: edited.shippingPhone ?? lastOrder?.shippingPhone ?? user?.phone ?? '',
+    shippingAddress: edited.shippingAddress ?? lastOrder?.shippingAddress ?? '',
+  };
+  const meetup = delivery === 'meetup';
+  const voucherCode = method === 'cod' ? undefined : voucher || undefined;
+  const body = {
+    listingId, paymentMethod: method, deliveryMethod: delivery, voucherCode, note: note || undefined, ...contact,
+    ...(meetup && l && { shippingAddress: `Hẹn gặp tại ${l.district}, ${l.province}` }),
+  };
   const order = useMutation({
-    mutationFn: () => api<Order>('/orders', { body: { listingId, paymentMethod: method, ...form } }),
+    mutationFn: () => api<Order>('/orders', { body }),
     onSuccess: async (o) => {
       void qc.invalidateQueries();
       if (o.paymentMethod === 'vnpay' && features?.vnpay) {
@@ -47,69 +117,100 @@ export default function Checkout() {
   });
 
   if (isLoading || !l) return <div className="flex justify-center py-24"><Spinner /></div>;
-  const fee = serviceFee(l.price);
-  const total = l.price + SHIPPING_FEE + fee;
+  const amount = l.agreedPrice ?? l.price;
+  const shippingFee = meetup ? 0 : SHIPPING_FEE;
+  const fee = serviceFee(amount);
+  const rule = voucherCode && vouchers?.find((v) => v.code === voucherCode);
+  const discount = rule ? voucherDiscount(rule, amount, shippingFee) : 0;
+  const total = amount + shippingFee + fee - discount;
+  const complete = Boolean(contact.shippingName && contact.shippingPhone && (meetup || contact.shippingAddress));
+  const showForm = editing || !complete;
   const submit = () => {
-    const r = orderInputSchema.safeParse({ listingId, paymentMethod: method, ...form });
-    if (!r.success) return setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])));
+    const r = orderInputSchema.safeParse(body);
+    if (!r.success) {
+      setEditing(true);
+      return setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])));
+    }
     setErrors({});
     order.mutate();
   };
-  const up = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
+  const up = (k: keyof typeof contact) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEditing(true);
+    setEdited({ ...contact, [k]: e.target.value });
+    setErrors({});
+  };
+  const changeDelivery = (d: DeliveryMethod) => { setDelivery(d); setVoucher(''); setErrors({}); };
+  const summary: [string, string][] = [
+    [l.agreedPrice != null ? 'Giá đã chốt với người bán' : 'Giá sản phẩm', formatPrice(amount)],
+    ['Phí vận chuyển', shippingFee ? formatPrice(shippingFee) : 'Miễn phí'],
+    ['Phí bảo vệ người mua', formatPrice(fee)],
+  ];
 
   return (
     <div className="container-page py-6">
-      <Breadcrumb items={[{ label: 'Trang chủ', to: '/' }, { label: l.title }, { label: 'Thanh toán' }]} />
-      <h1 className="my-4 text-h1">Thanh toán</h1>
-      {errors.form && <p className="mb-4 rounded-md bg-danger-subtle p-3 text-danger-fg">{errors.form}</p>}
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <h1 className="mb-5 flex items-center gap-3 text-h1"><Lock className="size-6 text-success-fg" /> Thanh toán an toàn</h1>
+      {errors.form && <p className="mb-4 rounded-md bg-danger-subtle p-3 text-danger-fg" role="alert">{errors.form}</p>}
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_400px]">
         <div className="space-y-4">
-          <Card className="space-y-4 p-6">
-            <h2 className="text-h3">1. Thông tin nhận hàng</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Họ tên người nhận" error={errors.shippingName}><Input value={form.shippingName} onChange={up('shippingName')} /></Field>
-              <Field label="Số điện thoại" error={errors.shippingPhone}><Input value={form.shippingPhone} onChange={up('shippingPhone')} inputMode="tel" /></Field>
+          <Card className="space-y-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-h3"><MapPin className="size-5 text-fg-brand" /> {meetup ? 'Người nhận' : 'Địa chỉ nhận hàng'}</h2>
+              {complete && <button type="button" onClick={() => setEditing((v) => !v)} className="text-label-m text-fg-brand">{showForm ? 'Xong' : 'Thay đổi'}</button>}
             </div>
-            <Field label="Địa chỉ nhận hàng" error={errors.shippingAddress} hint="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành"><Input value={form.shippingAddress} onChange={up('shippingAddress')} placeholder="12 Nguyễn Thị Thập, Tân Phú, Quận 7, TP.HCM" /></Field>
-            <Field label="Ghi chú cho người bán (không bắt buộc)"><Textarea rows={2} className="min-h-0" value={form.note} onChange={up('note')} placeholder="VD: Giao giờ hành chính, gọi trước khi giao" /></Field>
+            {showForm ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Họ tên người nhận" error={errors.shippingName}><Input autoComplete="name" value={contact.shippingName} onChange={up('shippingName')} /></Field>
+                <Field label="Số điện thoại" error={errors.shippingPhone}><Input autoComplete="tel" value={contact.shippingPhone} onChange={up('shippingPhone')} inputMode="tel" /></Field>
+                {!meetup && <Field className="sm:col-span-2" label="Địa chỉ nhận hàng" error={errors.shippingAddress}><Input autoComplete="street-address" value={contact.shippingAddress} onChange={up('shippingAddress')} placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành" /></Field>}
+              </div>
+            ) : (
+              <div className="rounded-md bg-subtle p-4">
+                <p className="text-label-m">{contact.shippingName} • {contact.shippingPhone}</p>
+                {!meetup && <p className="mt-1 text-sm text-fg-2">{contact.shippingAddress}</p>}
+              </div>
+            )}
+            <Field label="Ghi chú cho người bán (không bắt buộc)"><Textarea rows={2} maxLength={300} className="min-h-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder={meetup ? 'VD: Mình rảnh sau 18h' : 'VD: Giao giờ hành chính, gọi trước khi giao'} /></Field>
           </Card>
-          <Card className="space-y-3 p-6">
-            <h2 className="text-h3">2. Phương thức thanh toán</h2>
-            {PAYMENT_METHODS.map((m) => {
-              const Icon = ICONS[m.value];
-              const disabled = !available(m.value);
-              return (
-                <button key={m.value} type="button" disabled={disabled} onClick={() => setMethod(m.value)} className={cn('flex w-full items-center gap-4 rounded-md border p-4 text-left transition disabled:opacity-50', method === m.value ? 'border-brand bg-brand-subtle ring-1 ring-brand' : 'border-line hover:border-line-strong')}>
-                  <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border-2', method === m.value ? 'border-brand' : 'border-line-strong')}>{method === m.value && <span className="size-2.5 rounded-full bg-brand" />}</span>
-                  <Icon className="size-6 text-fg-2" />
-                  <span className="flex-1">
-                    <span className="block text-label-m">{m.label}</span>
-                    <span className="block text-caption text-fg-3">{disabled ? 'Tạm chưa hỗ trợ' : m.hint}</span>
-                  </span>
-                </button>
-              );
-            })}
-            {method === 'vnpay' && <p className="rounded-md bg-info-subtle p-3 text-body-s text-fg-2">Sau khi đặt, bạn được chuyển sang cổng VNPay. Môi trường thử nghiệm: thẻ NCB 9704198526191432198, tên NGUYEN VAN A, ngày 07/15, OTP 123456.</p>}
-            {method === 'bank' && <p className="rounded-md bg-info-subtle p-3 text-body-s text-fg-2">Sau khi đặt, bạn sẽ thấy mã VietQR. Đơn tự xác nhận khi ngân hàng báo nhận được tiền.</p>}
+          <Card className="space-y-3 p-5 sm:p-6">
+            <h2 className="text-h3">Phương thức giao hàng</h2>
+            <div role="radiogroup" aria-label="Phương thức giao hàng" className="space-y-3">
+              {DELIVERY_METHODS.map((d) => (
+                <Option key={d.value} selected={delivery === d.value} onSelect={() => changeDelivery(d.value)} title={d.label}
+                  hint={d.value === 'meetup' ? `Tự đến xem và nhận hàng tại ${l.district}` : d.hint} extra={d.value === 'meetup' ? 'Miễn phí' : formatPrice(SHIPPING_FEE)} />
+              ))}
+            </div>
+          </Card>
+          <Card className="space-y-3 p-5 sm:p-6">
+            <h2 className="text-h3">Phương thức thanh toán</h2>
+            <div role="radiogroup" aria-label="Phương thức thanh toán" className="space-y-3">
+              {PAYMENT_METHODS.map((m) => {
+                const enabled = available(m.value);
+                return (
+                  <Option key={m.value} selected={method === m.value} disabled={!enabled} onSelect={() => setMethod(m.value)}
+                    logo={<span className={cn('flex size-10 shrink-0 items-center justify-center rounded-md text-label-s text-white', LOGO[m.value].className)}>{LOGO[m.value].text}</span>}
+                    title={m.value === 'cod' && meetup ? 'Tiền mặt khi gặp' : m.label} hint={!enabled ? 'Tạm chưa hỗ trợ' : m.value === 'cod' && meetup ? 'Kiểm tra hàng rồi trả tiền cho người bán' : m.hint} />
+                );
+              })}
+            </div>
+            {method === 'vnpay' && features?.vnpay && <p className="rounded-md bg-info-subtle p-3 text-body-s text-fg-2">Cổng VNPay thử nghiệm: thẻ NCB 9704198526191432198, tên NGUYEN VAN A, ngày 07/15, OTP 123456.</p>}
           </Card>
         </div>
-        <aside className="space-y-4 lg:sticky lg:top-32 lg:self-start">
-          <Card className="space-y-4 p-5">
-            <div className="flex gap-3">
-              <Media src={l.image} category={l.category} alt={l.title} className="size-20 rounded-md" />
-              <div className="min-w-0"><p className="line-clamp-2 text-label-m">{l.title}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-caption text-fg-3"><Avatar name={l.seller.name} src={l.seller.avatarUrl} size="xs" />{l.seller.name}</p></div>
-            </div>
-            <dl className="space-y-2 border-t border-line pt-4 text-body-s">
-              <div className="flex justify-between"><dt className="text-fg-2">Giá sản phẩm</dt><dd>{formatPrice(l.price)}</dd></div>
-              <div className="flex justify-between"><dt className="text-fg-2">Phí vận chuyển</dt><dd>{formatPrice(SHIPPING_FEE)}</dd></div>
-              <div className="flex justify-between"><dt className="text-fg-2">Phí bảo đảm giao dịch (1%)</dt><dd>{formatPrice(fee)}</dd></div>
-              <div className="flex justify-between border-t border-line pt-3 text-label-l"><dt>Tổng thanh toán</dt><dd className="text-price-m text-price">{formatPrice(total)}</dd></div>
-            </dl>
-            <Button block size="lg" loading={order.isPending} icon={<Lock className="size-4" />} onClick={submit}>Đặt mua · {formatPrice(total)}</Button>
-            <p className="flex gap-2 text-caption text-fg-3"><ShieldCheck className="size-4 shrink-0 text-success" />Sang Tay giữ tiền đến khi bạn xác nhận đã nhận hàng đúng mô tả.</p>
-          </Card>
-        </aside>
+        <Card className="space-y-4 p-5 sm:p-6 lg:sticky lg:top-36">
+          <h2 className="text-h3">Đơn hàng</h2>
+          <div className="flex gap-3">
+            <Media src={l.image} category={l.category} alt={l.title} className="size-16 shrink-0 rounded-md" />
+            <div className="min-w-0"><p className="line-clamp-2 text-label-m">{l.title}</p><p className="mt-0.5 text-body-s text-fg-2">{l.seller.name} • {l.district}</p></div>
+          </div>
+          <VoucherBox key={delivery} amount={amount} shippingFee={shippingFee} applied={voucher} onApply={setVoucher} error={errors.voucherCode}
+            disabledReason={method === 'cod' ? 'Mã giảm giá chỉ dùng khi thanh toán trước.' : undefined} />
+          <dl className="space-y-3 text-sm">
+            {summary.map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-fg-2">{k}</dt><dd className="font-medium">{v}</dd></div>)}
+            {discount > 0 && <div className="flex justify-between gap-4 text-success-fg"><dt>Giảm giá ({voucher})</dt><dd className="font-medium">−{formatPrice(discount)}</dd></div>}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-line pt-4"><dt className="text-label-l">Tổng thanh toán</dt><dd className="whitespace-nowrap text-price-l text-price">{formatPrice(total)}</dd></div>
+          </dl>
+          <Button block size="lg" loading={order.isPending} icon={<Lock className="size-4" />} onClick={submit}>{method === 'cod' ? 'Đặt hàng' : 'Thanh toán'} {formatPrice(total)}</Button>
+          <p className="flex gap-2.5 rounded-md bg-success-subtle p-3.5 text-body-s text-success-fg"><ShieldCheck className="size-5 shrink-0" />{method === 'cod' ? 'Bạn chỉ trả tiền sau khi nhận và kiểm tra hàng.' : 'Sang Tay giữ tiền đến khi bạn xác nhận đã nhận hàng đúng mô tả.'}</p>
+        </Card>
       </div>
     </div>
   );
