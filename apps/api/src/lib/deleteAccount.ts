@@ -5,7 +5,7 @@ import { HttpError, notFound } from './http';
 
 const {
   users: U, listings: L, orders: O, withdrawals: W, favorites: F, savedSearches: S, follows: FO, blocks: B, pushTokens: PT,
-  notifications: N, passwordResets: PR, wantedPosts: WP,
+  notifications: N, passwordResets: PR, wantedPosts: WP, conversations: C, messages: M,
 } = schema;
 
 export const DELETED_NAME = 'Người dùng đã xoá';
@@ -37,6 +37,8 @@ export async function deleteAccount(userId: string) {
     await tx.delete(N).where(eq(N.userId, userId));
     await tx.delete(PR).where(eq(PR.userId, userId));
     await tx.delete(WP).where(eq(WP.userId, userId));
+    const chats = tx.select({ id: C.id }).from(C).where(or(eq(C.buyerId, userId), eq(C.sellerId, userId)));
+    await tx.update(M).set({ meetupStatus: 'cancelled' }).where(and(inArray(M.conversationId, chats), inArray(M.meetupStatus, ['pending', 'accepted'])));
     await tx.update(U).set({
       name: DELETED_NAME, phone: null, email: null, passwordHash: null, googleId: null, avatarUrl: null, bio: null, province: null, district: null,
       verified: false, isShop: false, showPhone: false, verificationRequestedAt: null, deletedAt: new Date(), tokenVersion: u.tokenVersion + 1,

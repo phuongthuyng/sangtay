@@ -1,4 +1,4 @@
-import type { Conversation, ListingInput } from '@sangtay/shared';
+import type { Conversation, ListingInput, Message } from '@sangtay/shared';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -89,6 +89,10 @@ describe('Xoá tài khoản', () => {
     const listing = (await request(app).post('/api/listings').set(as(seller.token)).send(bike)).body.id as string;
     const conv = (await request(app).post('/api/conversations').set(as(buyer.token)).send({ listingId: listing, message: 'Còn không ạ?' })).body as Conversation;
 
+    const meetup = { at: new Date(Date.now() + 864e5).toISOString(), place: 'Quán cà phê đầu hẻm' };
+    const m = (await request(app).post(`/api/conversations/${conv.id}/meetups`).set(as(buyer.token)).send(meetup)).body as Message;
+    await request(app).post(`/api/conversations/${conv.id}/meetups/${m.id}`).set(as(seller.token)).send({ action: 'accept' });
+
     expect((await remove(seller.token, 'sai-roi')).status).toBe(400);
     expect((await remove(seller.token)).status).toBe(200);
 
@@ -101,7 +105,8 @@ describe('Xoá tài khoản', () => {
 
     const seen = (await request(app).get(`/api/conversations/${conv.id}`).set(as(buyer.token))).body as Conversation;
     expect(seen.other).toMatchObject({ name: 'Người dùng đã xoá', deleted: true });
-    expect((await request(app).get(`/api/conversations/${conv.id}/messages`).set(as(buyer.token))).body).toHaveLength(1);
+    const messages = (await request(app).get(`/api/conversations/${conv.id}/messages`).set(as(buyer.token))).body as Message[];
+    expect(messages.map((x) => x.meetup?.status)).toEqual([undefined, 'cancelled']);
     expect((await request(app).post(`/api/conversations/${conv.id}/messages`).set(as(buyer.token)).send({ body: 'Alo?' })).status).toBe(409);
     // số điện thoại và email dùng lại được cho tài khoản mới
     expect((await register('0901110005', 'ban@x.vn')).token).toBeTruthy();

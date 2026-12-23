@@ -176,7 +176,7 @@ function Composer({ conv, onSent, onMeetup }: { conv: Conversation; onSent: (m: 
         {onMeetup && <button type="button" className={roundButton} aria-label="Hẹn xem hàng" title="Hẹn xem hàng" onClick={onMeetup}><CalendarClock className="size-5" /></button>}
         <div className="relative ml-1 flex flex-1 items-end rounded-[22px] bg-subtle">
           <textarea
-            ref={inputRef} value={text} rows={1} aria-label="Nội dung tin nhắn" placeholder="Nhập tin nhắn…"
+            ref={inputRef} value={text} rows={1} aria-label="Nội dung tin nhắn" placeholder="Nhắn tin…"
             onChange={(e) => { setText(e.target.value); if (token) getSocket(token).emit('typing', { conversationId: conv.id, to: conv.other.id }); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(text); } }}
             className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-4 py-3 text-sm outline-none [field-sizing:content] placeholder:text-fg-3"
@@ -282,7 +282,7 @@ function Thread({ conv }: { conv: Conversation }) {
         </div>
         {open ? (
           <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
-            {conv.agreedPrice == null && conv.listing.negotiable && conv.listing.price > 0 && <Button variant="secondary" onClick={() => setOffering(true)}>Trả giá</Button>}
+            {!conv.other.deleted && conv.agreedPrice == null && conv.listing.negotiable && conv.listing.price > 0 && <Button variant="secondary" onClick={() => setOffering(true)}>Trả giá</Button>}
             {conv.role === 'buyer' && <Button onClick={() => nav(`/thanh-toan/${conv.listing.id}`)}>Mua ngay</Button>}
           </div>
         ) : <span className="shrink-0 text-label-m text-fg-3">{LISTING_STATUS_LABEL[conv.listing.status]}</span>}
