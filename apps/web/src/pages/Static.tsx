@@ -77,7 +77,7 @@ export function Privacy() {
       <Card className="space-y-3 p-6 text-fg-2">
         <p>Chúng tôi lưu số điện thoại, tên, khu vực để vận hành tài khoản; mật khẩu được băm bằng bcrypt.</p>
         <p>Số điện thoại được che trên tin đăng; người mua liên hệ qua chat trong ứng dụng.</p>
-        <p>Bạn có thể yêu cầu xoá tài khoản bất cứ lúc nào qua trang <Link to="/tro-giup" className="text-link">Trợ giúp</Link>.</p>
+        <p>Bạn tự xoá tài khoản được trong <Link to="/tai-khoan" className="text-link">Cài đặt tài khoản</Link>. Hồ sơ và tin đăng bị gỡ ngay; đơn hàng, đánh giá và tin nhắn được giữ lại cho người đã giao dịch với bạn.</p>
       </Card>
     </Page>
   );

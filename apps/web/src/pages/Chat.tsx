@@ -252,7 +252,7 @@ function Thread({ conv }: { conv: Conversation }) {
         <Avatar name={conv.other.name} src={conv.other.avatarUrl} />
         <div className="min-w-0 flex-1">
           <Link to={`/nguoi-ban/${conv.other.id}`} className="flex items-center gap-1.5 text-label-l"><span className="truncate">{conv.other.name}</span>{conv.other.verified && <BadgeCheck className="size-4 shrink-0 text-link" aria-label="Đã xác thực" />}</Link>
-          <p className={cn('flex items-center gap-1.5 text-caption', online ? 'text-success-fg' : 'text-fg-3')}>{online && <span className="size-2 rounded-full bg-success" />}{online ? 'Đang hoạt động' : `Hoạt động ${timeAgo(conv.other.lastActiveAt).toLowerCase()}`}</p>
+          {!conv.other.deleted && <p className={cn('flex items-center gap-1.5 text-caption', online ? 'text-success-fg' : 'text-fg-3')}>{online && <span className="size-2 rounded-full bg-success" />}{online ? 'Đang hoạt động' : `Hoạt động ${timeAgo(conv.other.lastActiveAt).toLowerCase()}`}</p>}
         </div>
         <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
           <button type="button" className={cn(roundButton, 'bg-subtle')} aria-label="Thêm thao tác" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><MoreHorizontal className="size-5" /></button>
@@ -292,7 +292,9 @@ function Thread({ conv }: { conv: Conversation }) {
         {typing && <p className="text-caption italic text-fg-3">{conv.other.name} đang soạn tin…</p>}
         <p className="mx-auto flex w-fit items-center gap-2 rounded-md bg-warning-subtle px-3 py-2 text-caption text-warning-fg"><ShieldAlert className="size-4 shrink-0" /> Không chuyển khoản đặt cọc trước khi xem hàng trực tiếp.</p>
       </div>
-      {conv.blockedByMe
+      {conv.other.deleted
+        ? <p className="border-t border-line bg-surface p-4 text-center text-body-s text-fg-2">Người này đã xoá tài khoản nên không nhắn tin tiếp được.</p>
+        : conv.blockedByMe
         ? <p className="border-t border-line bg-surface p-4 text-center text-body-s text-fg-2">Bạn đã chặn người này. <button type="button" className="font-semibold text-link hover:underline" onClick={() => block.mutate({ id: conv.other.id, on: false })}>Bỏ chặn</button> để nhắn tin tiếp.</p>
         : <Composer conv={conv} onSent={onSent} />}
       {offering && open && <OfferDialog conv={conv} onSent={onSent} onClose={() => setOffering(false)} />}
