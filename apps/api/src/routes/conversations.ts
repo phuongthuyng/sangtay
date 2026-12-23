@@ -1,26 +1,21 @@
 import {
-  formatPrice, imageMessageSchema, messageInputSchema, offerInputSchema, offerResponseSchema, OFFER_VALID_HOURS, startConversationSchema, type Conversation, type Message,
+  formatPrice, imageMessageSchema, messageInputSchema, offerInputSchema, offerResponseSchema, OFFER_VALID_HOURS, startConversationSchema, type Conversation,
 } from '@sangtay/shared';
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, requireAuth } from '../lib/auth';
 import { assertNotBlocked } from '../lib/blocks';
+import { loadConv, openConversation, sendMessage, toMessage } from '../lib/chat';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { hoursFromNow } from '../lib/orders';
 import { iso, isOnSale } from '../lib/queries';
-import { notify, notifyNewMessage } from '../lib/notify';
+import { notify } from '../lib/notify';
 import { emitToUsers } from '../realtime';
 
 const { conversations: C, messages: M, listings: L, users: U } = schema;
 export const conversationsRouter = Router();
 conversationsRouter.use(requireAuth);
-
-const toMessage = (m: typeof M.$inferSelect): Message => ({
-  id: m.id, conversationId: m.conversationId, senderId: m.senderId, type: m.type, body: m.body,
-  imageUrl: m.imageUrl, offerAmount: m.offerAmount, offerStatus: m.offerStatus,
-  createdAt: iso(m.createdAt), readAt: m.readAt ? iso(m.readAt) : null,
-});
 
 async function listFor(userId: string, onlyId?: string): Promise<Conversation[]> {
   const other = sql<string>`case when ${C.buyerId} = ${userId} then ${C.sellerId} else ${C.buyerId} end`;
@@ -72,37 +67,13 @@ conversationsRouter.post('/', async (req, res) => {
   if (!l) throw notFound('Tin đăng không tồn tại');
   if (l.sellerId === userId) throw badRequest('Bạn không thể chat với chính mình');
   await assertNotBlocked(userId, l.sellerId);
-  let [c] = await db.select().from(C).where(and(eq(C.listingId, l.id), eq(C.buyerId, userId)));
-  if (!c && !isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
-  if (!c) [c] = await db.insert(C).values({ listingId: l.id, buyerId: userId, sellerId: l.sellerId }).returning();
-  if (input.message) await sendMessage(c!.id, userId, input.message);
-  const [conv] = await listFor(userId, c!.id);
+  const [existing] = await db.select({ id: C.id }).from(C).where(and(eq(C.listingId, l.id), eq(C.buyerId, userId)));
+  if (!existing && !isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
+  const { id } = existing ?? await openConversation({ listingId: l.id, buyerId: userId, sellerId: l.sellerId });
+  if (input.message) await sendMessage(id, userId, input.message);
+  const [conv] = await listFor(userId, id);
   res.status(201).json(conv);
 });
-
-async function loadConv(id: string, userId: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Cuộc trò chuyện không tồn tại');
-  const [c] = await db.select().from(C).where(eq(C.id, id));
-  if (!c) throw notFound('Cuộc trò chuyện không tồn tại');
-  if (c.buyerId !== userId && c.sellerId !== userId) throw forbidden();
-  return c;
-}
-
-type Extra = Pick<typeof M.$inferInsert, 'type' | 'imageUrl' | 'offerAmount' | 'offerStatus'>;
-
-async function sendMessage(conversationId: string, senderId: string, body: string, extra: Extra = {}) {
-  const c = await loadConv(conversationId, senderId);
-  await assertNotBlocked(c.buyerId, c.sellerId);
-  const [m] = await db.insert(M).values({ conversationId, senderId, body, ...extra }).returning();
-  await db.update(C).set({ updatedAt: new Date() }).where(eq(C.id, conversationId));
-  const msg = toMessage(m!);
-  emitToUsers([c.buyerId, c.sellerId], 'message:new', msg);
-  const [info] = await db.select({ sender: U.name, title: L.title }).from(U).innerJoin(L, eq(L.id, c.listingId)).where(eq(U.id, senderId));
-  notifyNewMessage({
-    to: c.buyerId === senderId ? c.sellerId : c.buyerId, fromName: info?.sender ?? 'Tin nhắn mới', body, conversationId, listingTitle: info?.title ?? '',
-  });
-  return msg;
-}
 
 conversationsRouter.get('/:id', async (req, res) => {
   const userId = me(req).id;

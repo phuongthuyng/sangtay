@@ -1,5 +1,5 @@
-import { maskPhone, type ListingCard, type PublicUser } from '@sangtay/shared';
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { maskPhone, type HomeSeller, type ListingCard, type PublicUser } from '@sangtay/shared';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { notFound } from './http';
 
@@ -81,3 +81,19 @@ export async function getPublicUser(id: string, viewerId?: string): Promise<Publ
 
 export const isOnSale = (l: { status: string; expiresAt: Date }) => l.status === 'active' && l.expiresAt > new Date();
 export const activeOnly = () => and(eq(L.status, 'active'), sql`${L.expiresAt} > now()`);
+
+/** Người bán có đánh giá tốt và đang có hàng, cho mục "Người bán uy tín" ở trang chủ */
+export async function topSellers(limit = 8): Promise<HomeSeller[]> {
+  // truy vấn không join thì cột bị in thiếu tên bảng, trong subquery sẽ trỏ nhầm
+  const id = sql.raw('"users"."id"');
+  const rating = sql<number>`(select coalesce(round(avg(r.rating), 1), 0)::float from reviews r where r.seller_id = ${id})`;
+  const reviews = sql<number>`(select count(*)::int from reviews r where r.seller_id = ${id})`;
+  const onSale = sql`l.seller_id = ${id} and l.status = 'active' and l.expires_at > now()`;
+  const active = sql<number>`(select count(*)::int from listings l where ${onSale})`;
+  const rows = await db.select({
+    id: U.id, name: U.name, avatarUrl: U.avatarUrl, verified: U.verified, isShop: U.isShop, province: U.province,
+    ratingAvg: rating, ratingCount: reviews, activeListingCount: active,
+    images: sql<string[]>`array(select li.url from listings l join listing_images li on li.listing_id = l.id and li.position = 0 where ${onSale} order by l.bumped_at desc limit 3)`,
+  }).from(U).where(and(sql`${rating} >= 4`, sql`${active} > 0`)).orderBy(desc(U.verified), desc(reviews), desc(rating)).limit(limit);
+  return rows;
+}

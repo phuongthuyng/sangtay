@@ -1,11 +1,11 @@
 import { timeAgo, type AppNotification } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { HandCoins, Package, ShieldCheck, Star, Tag, TrendingDown, UserPlus, Wallet } from 'lucide-react';
+import { BellRing, HandCoins, MessageCircleQuestion, Package, PackageSearch, ShieldCheck, Star, Tag, TrendingDown, UserPlus, Wallet } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
-const ICON = { order: Package, offer: HandCoins, review: Star, follow: UserPlus, price_drop: TrendingDown, new_listing: Tag, wallet: Wallet, listing: Tag, account: ShieldCheck };
+const ICON = { order: Package, offer: HandCoins, review: Star, follow: UserPlus, price_drop: TrendingDown, new_listing: Tag, wallet: Wallet, listing: Tag, account: ShieldCheck, saved_search: BellRing, question: MessageCircleQuestion, wanted: PackageSearch };
 
 export function useMarkAllRead() {
   const qc = useQueryClient();

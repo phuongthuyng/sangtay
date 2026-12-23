@@ -1,21 +1,23 @@
 import {
-  BRAND_FIELDS, BUMP_COOLDOWN_HOURS, CATEGORIES, formatPrice, listingInputSchema, listingQuerySchema, listingStatusSchema, nextBumpAt,
-  PROMOTION, removeDiacritics, reportInputSchema, reviewInputSchema, slugify, WARRANTY_FIELD,
-  type ListingCard, type ListingDetail, type ListingQuery, type Paginated, type PriceSuggestion, type SearchFacets,
+  BUMP_COOLDOWN_HOURS, CATEGORIES, formatPrice, listingInputSchema, listingQuerySchema, listingStatusSchema, nextBumpAt,
+  answerInputSchema, PROMOTION, questionInputSchema, removeDiacritics, reportInputSchema, reviewInputSchema, slugify,
+  type HomeData, type ListingCard, type ListingDetail, type ListingQuestion, type Paginated, type PriceSuggestion, type SearchFacets,
 } from '@sangtay/shared';
-import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, optionalAuth, requireAuth } from '../lib/auth';
+import { assertNotBlocked } from '../lib/blocks';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { resolveListingLocation } from '../lib/goong';
 import { notify, notifySold } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
-import { activeOnly, countListings, distanceSql, getPublicUser, iso, isOnSale, listCards } from '../lib/queries';
+import { activeOnly, countListings, distanceSql, getPublicUser, iso, isOnSale, listCards, topSellers } from '../lib/queries';
+import { brandSql, filterConds, notifySavedSearches } from '../lib/search';
 import { addReview } from '../lib/reviews';
 import { moveMoney } from '../lib/wallet';
 
-const { conversations: C, orders: O, listings: L, listingImages: LI, favorites: F, users: U } = schema;
+const { conversations: C, orders: O, listings: L, listingImages: LI, favorites: F, questions: Q, users: U } = schema;
 export const listingsRouter = Router();
 
 const searchTextOf = (title: string, description: string, attrs: Record<string, string>) =>
@@ -26,7 +28,7 @@ listingsRouter.get('/home', optionalAuth, async (req, res) => {
   const viewerId = req.user?.id;
   const lat = Number(req.query.lat), lng = Number(req.query.lng);
   const pos = Number.isFinite(lat) && Number.isFinite(lng) && req.query.lat !== undefined ? { lat, lng } : undefined;
-  const [priority, latest, counts, nearby] = await Promise.all([
+  const [priority, latest, counts, nearby, deals, sellers] = await Promise.all([
     listCards({ where: and(activeOnly(), eq(L.isPriority, true)), orderBy: [desc(L.bumpedAt)], limit: 10, viewerId }),
     listCards({ where: activeOnly(), orderBy: [desc(L.bumpedAt)], limit: 20, viewerId }),
     db.select({ category: L.category, n: sql<number>`count(*)::int` }).from(L).where(activeOnly()).groupBy(L.category),
@@ -34,45 +36,16 @@ listingsRouter.get('/home', optionalAuth, async (req, res) => {
     pos
       ? listCards({ where: and(activeOnly(), sql`${distanceSql(pos)} <= 30`), orderBy: [sql`${distanceSql(pos)} asc`], limit: 12, viewerId, pos })
       : Promise.resolve(null),
+    listCards({ where: and(activeOnly(), sql`${L.oldPrice} > ${L.price}`), orderBy: [sql`${L.price}::float / ${L.oldPrice}`], limit: 10, viewerId }),
+    topSellers(),
   ]);
   const countMap = Object.fromEntries(counts.map((c) => [c.category, Number(c.n)]));
-  res.json({
-    priority,
-    latest,
-    nearby,
+  const body: HomeData = {
+    priority, latest, deals, nearby, sellers,
     categories: CATEGORIES.map((c) => ({ ...c, count: countMap[c.slug] ?? 0 })),
-  });
+  };
+  res.json(body);
 });
-
-const brandSql = sql`coalesce(${sql.join(BRAND_FIELDS.map((f) => sql`${L.attributes}->>${sql.raw(`'${f}'`)}`), sql`, `)})`;
-const warrantySql = sql`${L.attributes}->>${sql.raw(`'${WARRANTY_FIELD}'`)}`;
-
-const textMatch = (q: string) =>
-  removeDiacritics(q).toLowerCase().split(/\s+/).map((w) => w.replace(/[%_]/g, '')).filter(Boolean).map((w) => ilike(L.searchText, `%${w}%`));
-
-/** Điều kiện lọc dùng chung cho kết quả tìm kiếm và số đếm trên bộ lọc; bỏ qua nhóm lọc nằm trong `skip` */
-function filterConds(q: ListingQuery, skip: (keyof ListingQuery)[] = []) {
-  const has = <K extends keyof ListingQuery>(k: K) => q[k] != null && q[k] !== '' && q[k] !== false && !skip.includes(k);
-  const conds: (SQL | undefined)[] = [activeOnly()];
-  if (has('q')) conds.push(...textMatch(q.q!));
-  if (has('ids')) {
-    const ids = q.ids!.split(',').filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 60);
-    conds.push(ids.length ? inArray(L.id, ids) : sql`false`);
-  }
-  if (has('category')) conds.push(eq(L.category, q.category!));
-  if (has('province')) conds.push(eq(L.province, q.province!));
-  if (has('district')) conds.push(eq(L.district, q.district!));
-  if (has('minPrice')) conds.push(gte(L.price, q.minPrice!));
-  if (has('maxPrice')) conds.push(lte(L.price, q.maxPrice!));
-  if (has('condition')) conds.push(inArray(L.condition, q.condition!.split(',')));
-  if (has('brand')) conds.push(inArray(brandSql, q.brand!.split(',')));
-  if (has('warranty')) conds.push(sql`${warrantySql} <> '' and ${warrantySql} not ilike 'hết%' and ${warrantySql} not ilike 'không%'`);
-  if (has('verified')) conds.push(eq(U.verified, true));
-  if (has('sellerType')) conds.push(eq(U.isShop, q.sellerType === 'shop'));
-  if (has('shipping')) conds.push(eq(L.allowShipping, true));
-  if (has('sellerId')) conds.push(eq(L.sellerId, q.sellerId!));
-  return conds;
-}
 
 listingsRouter.get('/', optionalAuth, async (req, res) => {
   const q = parse(listingQuerySchema, req.query);
@@ -222,6 +195,7 @@ listingsRouter.post('/', requireAuth, async (req, res) => {
   void notify(followers.map((f) => f.id), {
     type: 'new_listing', title: `${user.name} vừa đăng tin mới`, body: `${input.title} · ${formatPrice(input.price)}`, link: `/tin/${created!.slug}-${created!.id}`,
   });
+  void notifySavedSearches(created!.id).catch((e) => console.error('notifySavedSearches', e));
   res.status(201).json(created);
 });
 
@@ -359,4 +333,50 @@ listingsRouter.post('/:id/report', requireAuth, async (req, res) => {
   const input = parse(reportInputSchema, req.body);
   await db.insert(schema.reports).values({ listingId: l.id, reportedUserId: l.sellerId, reporterId: me(req).id, reason: input.reason, detail: input.detail ?? null }).onConflictDoNothing();
   res.status(201).json({ ok: true });
+});
+
+listingsRouter.get('/:id/questions', async (req, res) => {
+  const l = await loadListing(param(req, 'id'));
+  const rows = await db.select({ q: Q, asker: { id: U.id, name: U.name, avatarUrl: U.avatarUrl } }).from(Q).innerJoin(U, eq(U.id, Q.askerId))
+    .where(eq(Q.listingId, l.id)).orderBy(desc(Q.createdAt)).limit(50);
+  const out: ListingQuestion[] = rows.map(({ q, asker }) => ({
+    id: q.id, body: q.body, answer: q.answer, createdAt: iso(q.createdAt), answeredAt: q.answeredAt && iso(q.answeredAt), asker,
+  }));
+  res.json(out);
+});
+
+listingsRouter.post('/:id/questions', requireAuth, async (req, res) => {
+  const l = await loadListing(param(req, 'id'));
+  const user = me(req);
+  const { body } = parse(questionInputSchema, req.body);
+  if (l.sellerId === user.id) throw badRequest('Đây là tin của bạn');
+  if (!isOnSale(l)) throw new HttpError(409, 'Sản phẩm đã bán hoặc không còn hiển thị');
+  await assertNotBlocked(user.id, l.sellerId);
+  await db.insert(Q).values({ listingId: l.id, askerId: user.id, body });
+  void notify([l.sellerId], { type: 'question', title: `${user.name} hỏi về "${l.title}"`, body, link: `/tin/${l.slug}-${l.id}#hoi-dap` });
+  res.status(201).json({ ok: true });
+});
+
+async function loadQuestion(req: Parameters<typeof me>[0]) {
+  const l = await loadListing(param(req, 'id'));
+  const qid = param(req, 'questionId');
+  const [q] = /^[0-9a-f-]{36}$/i.test(qid) ? await db.select().from(Q).where(and(eq(Q.id, qid), eq(Q.listingId, l.id))) : [];
+  if (!q) throw notFound('Câu hỏi không tồn tại');
+  return { l, q };
+}
+
+listingsRouter.post('/:id/questions/:questionId/answer', requireAuth, async (req, res) => {
+  const { l, q } = await loadQuestion(req);
+  if (l.sellerId !== me(req).id) throw forbidden('Chỉ người bán trả lời được câu hỏi này');
+  const { answer } = parse(answerInputSchema, req.body);
+  await db.update(Q).set({ answer, answeredAt: new Date() }).where(eq(Q.id, q.id));
+  void notify([q.askerId], { type: 'question', title: 'Người bán đã trả lời câu hỏi của bạn', body: answer, link: `/tin/${l.slug}-${l.id}#hoi-dap` });
+  res.json({ ok: true });
+});
+
+listingsRouter.delete('/:id/questions/:questionId', requireAuth, async (req, res) => {
+  const { l, q } = await loadQuestion(req);
+  if (q.askerId !== me(req).id && l.sellerId !== me(req).id) throw forbidden();
+  await db.delete(Q).where(eq(Q.id, q.id));
+  res.json({ ok: true });
 });

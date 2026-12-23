@@ -1,16 +1,18 @@
-import { userReportInputSchema, type MyListingStats, type MyReviews, type Review } from '@sangtay/shared';
+import {
+  MAX_SAVED_SEARCHES, savedSearchInputSchema, savedSearchQuery, userReportInputSchema, type MyListingStats, type MyReviews, type Review, type SavedSearch,
+} from '@sangtay/shared';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, optionalAuth, requireAuth } from '../lib/auth';
 import { assertNotBlocked } from '../lib/blocks';
-import { badRequest, forbidden, notFound, param, parse } from '../lib/http';
+import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { notify } from '../lib/notify';
 import { activeOnly, getPublicUser, iso, listCards } from '../lib/queries';
 import { pendingReviews } from '../lib/reviews';
 import { listVouchers } from '../lib/vouchers';
 
-const { blocks: B, follows: FO, listings: L, reviews: R, users: U } = schema;
+const { blocks: B, savedSearches: S, follows: FO, listings: L, reviews: R, users: U } = schema;
 export const usersRouter = Router();
 export const meRouter = Router();
 
@@ -158,6 +160,29 @@ meRouter.get('/reviews', requireAuth, async (req, res) => {
     given: given.map((r) => ({ ...base(r), reviewer: self, seller: person(r) })),
   };
   res.json(out);
+});
+
+meRouter.get('/saved-searches', requireAuth, async (req, res) => {
+  const rows = await db.select().from(S).where(eq(S.userId, me(req).id)).orderBy(desc(S.createdAt));
+  const out: SavedSearch[] = rows.map((r) => ({ id: r.id, name: r.name, query: r.query, createdAt: iso(r.createdAt) }));
+  res.json(out);
+});
+
+meRouter.post('/saved-searches', requireAuth, async (req, res) => {
+  const userId = me(req).id;
+  const { name, query } = parse(savedSearchInputSchema, req.body);
+  const existing = await db.select({ id: S.id, query: S.query }).from(S).where(eq(S.userId, userId));
+  const key = JSON.stringify(savedSearchQuery(query));
+  if (existing.some((s) => JSON.stringify(savedSearchQuery(s.query)) === key)) throw new HttpError(409, 'Bạn đã lưu tìm kiếm này');
+  if (existing.length >= MAX_SAVED_SEARCHES) throw new HttpError(409, `Mỗi tài khoản lưu tối đa ${MAX_SAVED_SEARCHES} tìm kiếm, hãy xoá bớt`);
+  await db.insert(S).values({ userId, name, query });
+  res.status(201).json({ ok: true });
+});
+
+meRouter.delete('/saved-searches/:id', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  if (isUuid(id)) await db.delete(S).where(and(eq(S.id, id), eq(S.userId, me(req).id)));
+  res.json({ ok: true });
 });
 
 meRouter.get('/reviews/pending', requireAuth, async (req, res) => {

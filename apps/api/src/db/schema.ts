@@ -90,6 +90,39 @@ export const favorites = pgTable('favorites', {
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.listingId] })]);
 
+export const savedSearches = pgTable('saved_searches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  query: jsonb('query').$type<Record<string, string>>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('saved_searches_user_idx').on(t.userId)]);
+
+export const questions = pgTable('questions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  askerId: uuid('asker_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  answer: text('answer'),
+  answeredAt: timestamp('answered_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index('questions_listing_idx').on(t.listingId)]);
+
+export const wantedPosts = pgTable('wanted_posts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  description: text('description'),
+  category: text('category').notNull(),
+  maxPrice: bigint('max_price', { mode: 'number' }),
+  province: text('province').notNull(),
+  district: text('district'),
+  status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
+  offerCount: integer('offer_count').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('wanted_posts_status_created_idx').on(t.status, t.createdAt)]);
+
 export const conversations = pgTable('conversations', {
   id: uuid('id').primaryKey().defaultRandom(),
   listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
@@ -245,7 +278,7 @@ export const paymentEvents = pgTable('payment_events', {
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing', 'account'] }).notNull(),
+  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet', 'listing', 'account', 'saved_search', 'question', 'wanted'] }).notNull(),
   title: text('title').notNull(),
   body: text('body').notNull(),
   link: text('link'),

@@ -13,8 +13,11 @@ import { fuzz } from '../lib/goong';
 import { hoursFromNow } from '../lib/orders';
 import { saveImage, storageDriver } from '../lib/storage';
 import { closeDb, db, dbDriver, runMigrations, schema } from '../db';
-import { CONVERSATIONS, DEMO_PASSWORD, EXTRA_REVIEWS, LISTINGS, ORDERS, USERS } from './data';
+import { CONVERSATIONS, DEMO_PASSWORD, EXTRA_REVIEWS, LISTINGS, ORDERS, QUESTIONS, USERS, WANTED } from './data';
 import { avatarPath } from './avatars';
+
+/** Tin mẫu không hết hạn, để trang demo luôn có dữ liệu */
+const DEMO_HOURS = 5 * 365 * 24;
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
@@ -69,7 +72,7 @@ export async function seed({ quiet = false } = {}) {
       province: seller.province, district, status: l.status ?? 'active',
       ...(center ? fuzz({ lat: center.lat + jitter(i + 1), lng: center.lng + jitter(i + 101) }) : {}),
       isPriority: l.priority ?? false, allowShipping: l.shipping ?? false, attributes: attrs, views: l.views ?? 0,
-      oldPrice: l.oldPrice ?? null, createdAt: created, bumpedAt: created, priceSince: created, updatedAt: created, expiresAt: new Date(created.getTime() + 60 * 24 * 3600_000),
+      oldPrice: l.oldPrice ?? null, createdAt: created, bumpedAt: created, priceSince: created, updatedAt: created, expiresAt: hoursFromNow(DEMO_HOURS),
     }).returning({ id: schema.listings.id });
     listingIds.push(row!.id);
     const photos = listingPhotos(i);
@@ -129,6 +132,19 @@ export async function seed({ quiet = false } = {}) {
 
   for (const [follower, seller] of [['anh', 'hung'], ['khoa', 'hung'], ['vy', 'hung'], ['lan', 'mai'], ['khoa', 'anh'], ['vy', 'anh'], ['son', 'tuan']]) {
     await db.insert(schema.follows).values({ followerId: userIds[follower!]!, sellerId: userIds[seller!]! });
+  }
+
+  for (const [asker, title, body, answer, hours] of QUESTIONS) {
+    await db.insert(schema.questions).values({
+      listingId: listingIds[LISTINGS.findIndex((l) => l.title === title)]!, askerId: userIds[asker]!, body, answer, createdAt: hoursAgo(hours), answeredAt: answer ? hoursAgo(hours - 0.7) : null,
+    });
+  }
+
+  for (const [who, title, description, category, maxPrice, hours] of WANTED) {
+    const u = USERS.find((x) => x.key === who)!;
+    await db.insert(schema.wantedPosts).values({
+      userId: userIds[who]!, title, description, category, maxPrice, province: u.province, district: u.district, createdAt: hoursAgo(hours), expiresAt: hoursFromNow(DEMO_HOURS),
+    });
   }
 
   // tài khoản demo đã lưu vài tin

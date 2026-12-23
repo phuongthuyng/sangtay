@@ -1,13 +1,14 @@
 import {
   cancelInputSchema, disputeInputSchema, disputeReplySchema, orderInputSchema, reviewInputSchema, serviceFee, shipInputSchema, SHIPPING_FEE,
 } from '@sangtay/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { db, schema } from '../db';
 import { env, features } from '../env';
 import { me, requireAuth } from '../lib/auth';
 import { assertNotBlocked } from '../lib/blocks';
+import { openConversation } from '../lib/chat';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { notifyOrder } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
@@ -21,7 +22,7 @@ import { buildPaymentUrl } from '../lib/vnpay';
 import { applyVoucher } from '../lib/vouchers';
 import { moveMoney } from '../lib/wallet';
 
-const { conversations: C, orders: O, listings: L, listingImages: LI } = schema;
+const { orders: O, listings: L, listingImages: LI } = schema;
 export const ordersRouter = Router();
 ordersRouter.use(requireAuth);
 
@@ -161,9 +162,8 @@ ordersRouter.post('/:id/cancel', async (req, res) => {
 ordersRouter.post('/:id/chat', async (req, res) => {
   const o = await getOrder(me(req).id, param(req, 'id'));
   const [buyerId, sellerId] = o.role === 'buyer' ? [me(req).id, o.counterpart.id] : [o.counterpart.id, me(req).id];
-  await db.insert(C).values({ listingId: o.listing.id, buyerId, sellerId }).onConflictDoNothing();
-  const [c] = await db.select({ id: C.id }).from(C).where(and(eq(C.listingId, o.listing.id), eq(C.buyerId, buyerId)));
-  res.json({ id: c!.id });
+  const { id } = await openConversation({ listingId: o.listing.id, buyerId, sellerId });
+  res.json({ id });
 });
 
 ordersRouter.post('/:id/dispute', async (req, res) => {

@@ -132,3 +132,24 @@ export const EXTRA_REVIEWS: [reviewer: string, seller: string, rating: number, c
   ['tuan', 'mai', 4, 'Hàng đẹp, đóng gói cẩn thận.', 50],
   ['hung', 'son', 5, 'Đàn hay, bạn tặng thêm phụ kiện.', 18],
 ];
+
+/** [người hỏi, tiêu đề tin, câu hỏi, trả lời, giờ trước] */
+export const QUESTIONS: [string, string, string, string | null, number][] = [
+  ['vy', 'Giường gỗ 1m6 kèm nệm và tab đầu giường', 'Giường tháo rời chở bằng xe ba gác được không chị?', 'Được em, khung bắt ốc nên tháo ra gọn. Chị có sẵn đồ nghề.', 20],
+  ['tuan', 'Giường gỗ 1m6 kèm nệm và tab đầu giường', 'Tab đầu giường có ngăn kéo không ạ?', null, 9],
+  ['son', 'Máy ảnh Sony A7 III kèm lens 28-70', 'Máy bao nhiêu shot rồi bạn?', 'Khoảng 18.000 shot, bạn qua xem mình mở phần mềm đếm cho coi.', 5],
+  ['anh', 'Máy ảnh Sony A7 III kèm lens 28-70', 'Máy còn bảo hành không ạ?', null, 3],
+  ['mai', 'Xe đẩy em bé gấp gọn, mái che đỏ', 'Xe này gấp lại có bỏ vừa cốp xe tay ga không chị?', 'Để ngang trên sàn xe được em, bỏ cốp thì không vừa.', 12],
+  ['khoa', 'Đàn guitar acoustic Yamaha', 'Cần đàn có bị cong không bạn?', 'Cần thẳng, mình vừa thay dây tháng trước.', 14],
+];
+
+/** [người đăng, tiêu đề, mô tả, danh mục, ngân sách, giờ trước] */
+export const WANTED: [string, string, string, string, number | null, number][] = [
+  ['vy', 'Cần mua laptop học đồ hoạ, RAM 16GB', 'Mình học năm nhất ngành thiết kế, cần máy chạy được Photoshop và Illustrator. Ưu tiên còn bảo hành.', 'laptop', 14_000_000, 6],
+  ['lan', 'Tìm ghế ăn dặm cho bé còn sạch', 'Loại có khay tháo rời, gấp gọn được càng tốt.', 'me-be', 500_000, 11],
+  ['khoa', 'Cần tủ lạnh mini cho phòng trọ', 'Dung tích 90 lít trở xuống, chạy êm. Mình tự qua chở.', 'dien-lanh', 1_500_000, 18],
+  ['son', 'Tìm xe đạp đường trường size 52', 'Đã qua sử dụng cũng được, khung nhôm, groupset Shimano.', 'the-thao', 8_000_000, 27],
+  ['anh', 'Cần mua kệ sách gỗ 5 tầng', 'Cao khoảng 1m8, màu gỗ sáng cho hợp với bàn làm việc.', 'noi-that', 900_000, 33],
+  ['mai', 'Tìm máy ảnh film cho người mới', 'Máy cơ, đo sáng còn hoạt động. Có kèm lens càng tốt.', 'dien-tu', 3_000_000, 45],
+  ['thao', 'Cần chuồng mèo 2 tầng', 'Mình nuôi 2 bé, cần chuồng cao có khay vệ sinh.', 'thu-cung', 700_000, 52],
+];

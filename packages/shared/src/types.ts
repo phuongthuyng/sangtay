@@ -1,3 +1,5 @@
+import type { Category } from './categories';
+
 export type ListingStatus = 'active' | 'reserved' | 'sold' | 'hidden' | 'expired';
 export type OrderStatus = 'pending_payment' | 'paid' | 'shipping' | 'disputed' | 'completed' | 'cancelled';
 
@@ -304,9 +306,63 @@ export interface AdminQueue {
   verifications: AdminVerification[];
 }
 
+export interface HomeSeller extends Person {
+  verified: boolean;
+  isShop: boolean;
+  province: string | null;
+  ratingAvg: number;
+  ratingCount: number;
+  activeListingCount: number;
+  images: string[];
+}
+
+export interface HomeData {
+  priority: ListingCard[];
+  latest: ListingCard[];
+  /** Tin đang giảm giá, giảm nhiều nhất trước */
+  deals: ListingCard[];
+  /** null khi chưa biết vị trí người xem */
+  nearby: ListingCard[] | null;
+  sellers: HomeSeller[];
+  categories: (Category & { count: number })[];
+}
+
+/** Câu hỏi công khai dưới tin đăng */
+export interface ListingQuestion {
+  id: string;
+  body: string;
+  answer: string | null;
+  createdAt: string;
+  answeredAt: string | null;
+  asker: Person;
+}
+
+/** Bộ lọc tìm kiếm được lưu; có tin mới khớp thì báo */
+export interface SavedSearch {
+  id: string;
+  name: string;
+  query: Record<string, string>;
+  createdAt: string;
+}
+
+/** Tin cần mua: người mua đăng nhu cầu, người bán chào hàng */
+export interface WantedPost {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string;
+  maxPrice: number | null;
+  province: string;
+  district: string | null;
+  status: 'open' | 'closed';
+  offerCount: number;
+  createdAt: string;
+  user: Person & { verified: boolean };
+}
+
 export interface AppNotification {
   id: string;
-  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing' | 'account';
+  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet' | 'listing' | 'account' | 'saved_search' | 'question' | 'wanted';
   title: string;
   body: string;
   /** Đường dẫn trên web */

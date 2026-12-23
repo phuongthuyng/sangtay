@@ -71,6 +71,8 @@ export const listingQuerySchema = z.object({
   maxPrice: z.coerce.number().int().min(0).optional(),
   condition: z.string().optional(),
   shipping: z.coerce.boolean().optional(),
+  /** Chỉ tin đang giảm giá */
+  discount: z.coerce.boolean().optional(),
   sellerId: z.string().optional(),
   /** Vị trí người xem → tính khoảng cách, lọc "gần bạn" */
   lat: z.coerce.number().min(-90).max(90).optional(),
@@ -81,6 +83,38 @@ export const listingQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(60).default(24),
 });
 export type ListingQuery = z.infer<typeof listingQuerySchema>;
+
+export const MAX_SAVED_SEARCHES = 20;
+const savedSearchKeys = ['q', 'category', 'province', 'district', 'brand', 'warranty', 'verified', 'sellerType', 'minPrice', 'maxPrice', 'condition', 'shipping', 'discount'] as const;
+/** Bỏ trang, thứ tự và vị trí: chỉ giữ những gì mô tả món đồ cần tìm */
+export const savedSearchQuery = (params: Record<string, string>) =>
+  Object.fromEntries(savedSearchKeys.flatMap((k) => (params[k] ? [[k, params[k]]] : [])));
+export const savedSearchInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  query: z.record(z.string(), z.string().max(200)).transform(savedSearchQuery).refine((q) => Object.keys(q).length > 0, 'Hãy nhập từ khoá hoặc chọn bộ lọc trước khi lưu'),
+});
+
+export const questionInputSchema = z.object({ body: z.string().trim().min(5, 'Câu hỏi quá ngắn').max(300) });
+export const answerInputSchema = z.object({ answer: z.string().trim().min(1, 'Nhập câu trả lời').max(500) });
+
+export const WANTED_DAYS = 30;
+export const wantedInputSchema = z.object({
+  title: z.string().trim().min(5, 'Mô tả món cần mua ít nhất 5 ký tự').max(80),
+  description: z.string().trim().max(500).optional(),
+  category: z.enum(categorySlugs, 'Chọn danh mục'),
+  maxPrice: z.coerce.number().int().min(1_000).max(100_000_000_000).nullish(),
+  province: z.string().min(1, 'Chọn khu vực'),
+  district: z.string().optional(),
+});
+export type WantedInput = z.infer<typeof wantedInputSchema>;
+export const wantedQuerySchema = z.object({
+  category: z.string().optional(),
+  province: z.string().optional(),
+  mine: z.coerce.boolean().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
+export const wantedOfferSchema = z.object({ listingId: z.uuid('Chọn tin muốn chào'), message: z.string().trim().max(500).optional() });
 
 export const listingStatusSchema = z.object({
   status: z.enum(['active', 'sold', 'hidden']),
