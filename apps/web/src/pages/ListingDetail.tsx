@@ -1,23 +1,34 @@
 import { SHIPPING_FEE, categoryBySlug, conditionLabel, formatPrice, formatPriceShort, timeAgo, type Conversation } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle, BadgeCheck, Check, ChevronLeft, ChevronRight, Clock, Eye, Flag, Heart, MapPin, MessageCircle, Pencil, Phone,
-  Share2, ShieldCheck, Tag,
+  AlertTriangle, BadgeCheck, Calendar, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, Cog, Cpu, Eye, Flag, Fuel, Gauge, HardDrive,
+  HandCoins, Heart, House, MapPin, MemoryStick, MessageCircle, Monitor, Package, Palette, Pencil, Phone, Ruler, Share2, ShieldCheck, Smartphone,
+  Tag, UserPlus, UserCheck, Zap, type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ListingMap } from '@/components/ListingMap';
 import { Media } from '@/components/Media';
 import { Breadcrumb } from '@/components/nav';
 import { ProductCard } from '@/components/ProductCard';
-import { Avatar, Badge, Button, Card, Skeleton, Stars, SectionHeader, EmptyState } from '@/components/ui';
+import { ReportDialog } from '@/components/ReportDialog';
+import { toast } from '@/components/Toaster';
+import { Avatar, Badge, Button, Card, EmptyState, SectionHeader, Skeleton, Stars } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
-import { useListing, useSimilar, useToggleFavorite } from '@/lib/queries';
+import { recentListings } from '@/lib/local';
+import { useListing, useSimilar, useToggleFavorite, useToggleFollow } from '@/lib/queries';
 
 export const idFromSlug = (s?: string) => s?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)?.[0];
 const QUICK = ['Sản phẩm còn không ạ?', 'Có bảo hành không?', 'Có thương lượng không?', 'Xem hàng ở đâu?', 'Có giao hàng không?'];
+
+const SPEC_ICON: Record<string, LucideIcon> = {
+  'Tình trạng': CircleCheck, 'Hãng': Smartphone, 'Thương hiệu': Tag, 'Dòng máy': Tag, 'Dòng xe': Tag, 'Model': Tag, 'Dung lượng': HardDrive, 'Màu sắc': Palette,
+  'Bảo hành': ShieldCheck, 'Pin': Zap, 'CPU': Cpu, 'RAM': MemoryStick, 'Ổ cứng': HardDrive, 'Màn hình': Monitor, 'Năm đăng ký': Calendar, 'Năm sản xuất': Calendar,
+  'Số km đã đi': Gauge, 'Số km': Gauge, 'Hộp số': Cog, 'Nhiên liệu': Fuel, 'Loại hình': House, 'Diện tích': Ruler, 'Kích thước': Ruler, 'Size': Ruler,
+  'Chất liệu': Package, 'Giờ giấc': Clock, 'Độ tuổi': Calendar,
+};
 
 function Gallery({ images, category, title, priority }: { images: string[]; category: string; title: string; priority: boolean }) {
   const [i, setI] = useState(0);
@@ -25,13 +36,13 @@ function Gallery({ images, category, title, priority }: { images: string[]; cate
   const go = (d: number) => setI((x) => (x + d + list.length) % list.length);
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141925]">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-[#141925] sm:aspect-[11/7]">
         <Media src={list[i]} category={category} alt={title} className="size-full object-contain" iconSize={96} />
         {priority && <Badge tone="brand" className="absolute left-3 top-3">Tin ưu tiên</Badge>}
         {list.length > 1 && (
           <>
-            <button onClick={() => go(-1)} aria-label="Ảnh trước" className="absolute left-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 shadow-md"><ChevronLeft className="size-5" /></button>
-            <button onClick={() => go(1)} aria-label="Ảnh sau" className="absolute right-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 shadow-md"><ChevronRight className="size-5" /></button>
+            <button onClick={() => go(-1)} aria-label="Ảnh trước" className="absolute left-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#141925] shadow-md"><ChevronLeft className="size-5" /></button>
+            <button onClick={() => go(1)} aria-label="Ảnh sau" className="absolute right-3 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#141925] shadow-md"><ChevronRight className="size-5" /></button>
           </>
         )}
         <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-2.5 py-0.5 text-caption text-white">{i + 1} / {list.length}</span>
@@ -58,12 +69,15 @@ export default function ListingDetail() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const fav = useToggleFavorite();
+  const follow = useToggleFollow();
+  const [reporting, setReporting] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const loadedId = l?.id;
+  useEffect(() => { if (loadedId) recentListings.add(loadedId); }, [loadedId]);
 
   const startChat = useMutation({
-    mutationFn: (message?: string) => api<Conversation>('/conversations', { body: { listingId: id, message } }),
-    onSuccess: (c) => { void qc.invalidateQueries({ queryKey: ['conversations'] }); nav(`/chat/${c.id}`); },
+    mutationFn: ({ message }: { message?: string; offer?: boolean }) => api<Conversation>('/conversations', { body: { listingId: id, message } }),
+    onSuccess: (c, { offer }) => { void qc.invalidateQueries({ queryKey: ['conversations'] }); nav(`/chat/${c.id}`, { state: { offer } }); },
   });
   const markSold = useMutation({
     mutationFn: () => api(`/listings/${id}/status`, { method: 'PATCH', body: { status: 'sold' } }),
@@ -74,7 +88,13 @@ export default function ListingDetail() {
   if (isLoading) return <div className="container-page grid gap-6 py-6 lg:grid-cols-[1fr_380px]"><Skeleton className="aspect-[4/3]" /><Skeleton className="h-96" /></div>;
   if (error || !l) return <div className="container-page"><EmptyState icon={<AlertTriangle className="size-7" />} title="Tin đăng không tồn tại" desc="Tin có thể đã bị xoá hoặc ẩn bởi người bán." action={<Button onClick={() => nav('/')}>Về trang chủ</Button>} /></div>;
 
+  const share = async () => {
+    if (navigator.share) return void navigator.share({ title: l.title, url: location.href }).catch(() => undefined);
+    await navigator.clipboard?.writeText(location.href);
+    toast('Đã sao chép liên kết');
+  };
   const cat = categoryBySlug(l.category);
+  const buyPrice = l.agreedPrice ?? l.price;
   const isOwner = user?.id === l.seller.id;
   const specs: [string, string][] = [['Tình trạng', conditionLabel(l.condition)], ...Object.entries(l.attributes)];
   const years = Math.max(1, Math.round((Date.now() - new Date(l.seller.joinedAt).getTime()) / (365 * 864e5)));
@@ -101,19 +121,22 @@ export default function ListingDetail() {
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button variant="outline" size="sm" icon={<Heart className={cn('size-4', l.isFavorite && 'fill-danger text-danger')} />} onClick={() => requireLogin(() => fav.mutate({ id: l.id, on: !l.isFavorite }))}>{l.isFavorite ? 'Đã lưu' : 'Lưu tin'}</Button>
-                <Button variant="outline" size="sm" icon={copied ? <Check className="size-4" /> : <Share2 className="size-4" />} onClick={() => { void navigator.clipboard?.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Đã sao chép' : 'Chia sẻ'}</Button>
-                <Button variant="outline" size="sm" icon={<Flag className="size-4" />} onClick={() => alert('Cảm ơn bạn! Đội ngũ Sang Tay sẽ xem xét tin này.')}>Báo cáo tin</Button>
+                <Button variant="outline" size="sm" icon={<Share2 className="size-4" />} onClick={() => void share()}>Chia sẻ</Button>
+                {!isOwner && <Button variant="outline" size="sm" icon={<Flag className="size-4" />} onClick={() => requireLogin(() => setReporting(true))}>Báo cáo tin</Button>}
               </div>
             </div>
-            <div>
-              <h2 className="mb-3 text-h3">Thông số chi tiết</h2>
+            <div className="border-t border-line pt-5">
+              <h2 className="mb-2 text-h3">Thông số chi tiết</h2>
               <dl className="grid gap-x-8 sm:grid-cols-2">
-                {specs.map(([k, v]) => (
-                  <div key={k} className="flex gap-3 border-b border-line py-2.5">
-                    <dt className="flex w-32 shrink-0 items-center gap-2 text-fg-3"><Tag className="size-3.5" />{k}</dt>
-                    <dd className="font-medium">{v}</dd>
-                  </div>
-                ))}
+                {specs.map(([k, v]) => {
+                  const Icon = SPEC_ICON[k] ?? Tag;
+                  return (
+                    <div key={k} className="flex gap-3 border-b border-dashed border-line py-3">
+                      <dt className="flex w-36 shrink-0 items-center gap-2.5 text-fg-2"><Icon className="size-4 text-fg-3" />{k}</dt>
+                      <dd className="font-medium">{v}</dd>
+                    </div>
+                  );
+                })}
               </dl>
             </div>
             <div>
@@ -138,38 +161,42 @@ export default function ListingDetail() {
               <Button block variant="ghost" onClick={() => nav('/quan-ly-tin')}>Quản lý tin</Button>
             </Card>
           ) : l.allowShipping && l.status === 'active' ? (
-            <Card className="space-y-3 border-brand/30 p-5">
+            <Card className="space-y-3 p-5">
               <p className="flex items-center gap-2 text-label-m text-success-fg"><ShieldCheck className="size-5" /> Mua qua Sang Tay – Thanh toán đảm bảo</p>
               <ul className="space-y-1.5 text-body-s text-fg-2">
                 {['Tiền được giữ an toàn đến khi bạn nhận & kiểm tra hàng', `Giao hàng toàn quốc, phí ${formatPriceShort(SHIPPING_FEE)}`, 'Hoàn tiền 100% nếu hàng không đúng mô tả'].map((t) => (
                   <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" />{t}</li>
                 ))}
               </ul>
-              <Button block size="lg" onClick={() => requireLogin(() => nav(`/thanh-toan/${l.id}`))}>Mua ngay · {formatPrice(l.price)}</Button>
+              {l.agreedPrice != null && <p className="rounded-md bg-success-subtle px-3 py-2 text-body-s text-success-fg">Người bán đã đồng ý giá <b>{formatPrice(l.agreedPrice)}</b> cho bạn.</p>}
+              <Button block size="lg" onClick={() => requireLogin(() => nav(`/thanh-toan/${l.id}`))}>Mua ngay – {formatPrice(buyPrice)}</Button>
             </Card>
           ) : null}
 
           <Card className="space-y-4 p-5">
             <Link to={`/nguoi-ban/${l.seller.id}`} className="flex items-center gap-3">
               <Avatar name={l.seller.name} src={l.seller.avatarUrl} size="lg" />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-label-l">{l.seller.name}{l.seller.verified && <BadgeCheck className="size-4 text-link" />}</p>
                 <p className="flex items-center gap-1.5 text-caption text-fg-2"><Stars value={l.seller.ratingAvg} size={12} /> {l.seller.ratingAvg || '—'} ({l.seller.ratingCount} đánh giá)</p>
                 <p className={cn('text-caption', online ? 'text-success-fg' : 'text-fg-3')}>{online ? '● Đang hoạt động' : `Hoạt động ${timeAgo(l.seller.lastActiveAt).toLowerCase()}`}</p>
               </div>
             </Link>
             <div className="grid grid-cols-3 rounded-md bg-subtle py-3 text-center">
-              <div><p className="text-label-l">{l.seller.activeListingCount}</p><p className="text-caption text-fg-3">Đang bán</p></div>
+              <div><p className="text-label-l">{l.seller.responseRate == null ? '—' : `${l.seller.responseRate}%`}</p><p className="text-caption text-fg-3">Phản hồi chat</p></div>
               <div><p className="text-label-l">{l.seller.soldCount}</p><p className="text-caption text-fg-3">Đã bán</p></div>
               <div><p className="text-label-l">{years} năm</p><p className="text-caption text-fg-3">Trên Sang Tay</p></div>
             </div>
             {!isOwner && (
               <>
-                <Button block size="lg" icon={<MessageCircle className="size-5" />} loading={startChat.isPending} onClick={() => requireLogin(() => startChat.mutate(undefined))}>Chat với người bán</Button>
-                <Button block size="lg" variant="outline" icon={<Phone className="size-5" />} onClick={() => requireLogin(() => setShowPhone(true))}>
-                  {showPhone ? `Bấm để gọi: ${l.seller.phoneMasked.replace('••••', '•••')}` : `Hiện số ${l.seller.phoneMasked}`}
+                <Button block size="lg" icon={<MessageCircle className="size-5" />} loading={startChat.isPending} onClick={() => requireLogin(() => startChat.mutate({}))}>Chat với người bán</Button>
+                {l.negotiable && l.status === 'active' && <Button block size="lg" variant="secondary" icon={<HandCoins className="size-5" />} onClick={() => requireLogin(() => startChat.mutate({ offer: true }))}>Trả giá</Button>}
+                <Button block size="lg" variant="outline" icon={<Phone className="size-5" />} onClick={() => requireLogin(() => setShowPhone(true))}>Hiện số {l.seller.phoneMasked}</Button>
+                {showPhone && <p className="text-center text-caption text-fg-2">Số điện thoại được ẩn trong bản demo, hãy dùng Chat để liên hệ.</p>}
+                <Button block variant="ghost" loading={follow.isPending} icon={l.seller.isFollowing ? <UserCheck className="size-4" /> : <UserPlus className="size-4" />}
+                  onClick={() => requireLogin(() => follow.mutate({ id: l.seller.id, on: !l.seller.isFollowing }, { onSuccess: () => toast(l.seller.isFollowing ? 'Đã bỏ theo dõi' : 'Bạn sẽ nhận thông báo khi người bán đăng tin mới') }))}>
+                  {l.seller.isFollowing ? 'Đang theo dõi' : 'Theo dõi người bán'}
                 </Button>
-                {showPhone && <p className="text-center text-caption text-fg-3">Bản demo che số thật — hãy dùng Chat để liên hệ.</p>}
               </>
             )}
           </Card>
@@ -179,7 +206,7 @@ export default function ListingDetail() {
               <p className="mb-3 text-label-m">Hỏi nhanh người bán</p>
               <div className="flex flex-wrap gap-2">
                 {QUICK.map((q) => (
-                  <button key={q} onClick={() => requireLogin(() => startChat.mutate(q))} className="rounded-full border border-line px-3 py-1.5 text-body-s hover:border-brand hover:text-fg-brand">{q}</button>
+                  <button key={q} onClick={() => requireLogin(() => startChat.mutate({ message: q }))} className="rounded-full border border-line px-3 py-1.5 text-body-s hover:border-brand hover:text-fg-brand">{q}</button>
                 ))}
               </div>
             </Card>
@@ -189,16 +216,17 @@ export default function ListingDetail() {
 
       {(similar.data?.length ?? 0) > 0 && (
         <section className="mt-10">
-          <SectionHeader title="Tin đăng tương tự" action={<Link to={`/tim-kiem?category=${l.category}`} className="text-label-m text-fg-brand">Xem tất cả</Link>} />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+          <SectionHeader title="Tin đăng tương tự" action={<Link to={`/tim-kiem?category=${l.category}`} className="flex items-center gap-1 text-label-m text-fg-brand">Xem tất cả <ChevronRight className="size-4" /></Link>} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {similar.data!.slice(0, 5).map((s) => <ProductCard key={s.id} listing={s} />)}
           </div>
         </section>
       )}
+      {reporting && <ReportDialog id={l.id} onClose={() => setReporting(false)} />}
       {/* Thanh hành động cố định trên mobile */}
       {!isOwner && l.status === 'active' && (
         <div className="fixed inset-x-0 bottom-16 z-30 flex gap-2 border-t border-line bg-surface p-3 md:hidden">
-          <Button variant="outline" className="flex-1" icon={<MessageCircle className="size-4" />} onClick={() => requireLogin(() => startChat.mutate(undefined))}>Chat</Button>
+          <Button variant="outline" className="flex-1" icon={<MessageCircle className="size-4" />} onClick={() => requireLogin(() => startChat.mutate({}))}>Chat</Button>
           {l.allowShipping && <Button className="flex-[2]" onClick={() => requireLogin(() => nav(`/thanh-toan/${l.id}`))}>Mua ngay</Button>}
         </div>
       )}
