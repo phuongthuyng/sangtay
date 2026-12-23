@@ -1,4 +1,4 @@
-import { ORDER_STATUS_LABEL, PAYMENT_METHODS, formatDate, formatPrice, type Order } from '@sangtay/shared';
+import { orderStatusLabel, PAYMENT_METHODS, formatDate, formatPrice, type Order } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Check, Star } from 'lucide-react-native';
@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { radius, spacing, useColors } from '@/lib/theme';
 
 const STEPS = ['paid', 'shipping', 'completed'];
-const TONE = { pending_payment: 'warning', paid: 'info', shipping: 'info', completed: 'success', cancelled: 'neutral' } as const;
+const TONE = { pending_payment: 'warning', paid: 'info', shipping: 'info', disputed: 'warning', completed: 'success', cancelled: 'neutral' } as const;
 
 export function OrderCard({ o }: { o: Order }) {
   const c = useColors();
@@ -21,7 +21,7 @@ export function OrderCard({ o }: { o: Order }) {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orders'] }); void qc.invalidateQueries({ queryKey: ['me'] }); },
     onError: (e) => Alert.alert('Không thực hiện được', (e as Error).message),
   });
-  const stepIdx = STEPS.indexOf(o.status);
+  const stepIdx = STEPS.indexOf(o.status === 'disputed' ? 'shipping' : o.status);
   return (
     <View style={{ backgroundColor: c.bgSurface, borderRadius: radius.lg, borderWidth: 1, borderColor: c.borderDefault, overflow: 'hidden' }}>
       <Row style={{ justifyContent: 'space-between', padding: spacing.md, backgroundColor: c.bgSubtle }}>
@@ -29,7 +29,7 @@ export function OrderCard({ o }: { o: Order }) {
           <Avatar name={o.counterpart.name} url={o.counterpart.avatarUrl} size={22} />
           <T v="smallM">{o.counterpart.name}</T>
         </Row>
-        <Badge label={ORDER_STATUS_LABEL[o.status]} tone={TONE[o.status]} />
+        <Badge label={orderStatusLabel(o)} tone={TONE[o.status]} />
       </Row>
       <Pressable onPress={() => router.push({ pathname: '/listing/[id]', params: { id: o.listing.id } })} style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md }}>
         <Media url={o.listing.image} style={{ width: 72, height: 72, borderRadius: radius.md }} iconSize={22} />
@@ -41,7 +41,7 @@ export function OrderCard({ o }: { o: Order }) {
       </Pressable>
       {o.status !== 'cancelled' && o.status !== 'pending_payment' ? (
         <Row style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
-          {['Đã thanh toán', 'Đang giao', 'Hoàn tất'].map((s, i) => (
+          {[o.paymentMethod === 'cod' ? 'Đã xác nhận' : 'Đã thanh toán', 'Đang giao', 'Hoàn tất'].map((s, i) => (
             <Row key={s} gap={4} style={{ flex: 1 }}>
               <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: i <= stepIdx ? c.success : c.bgSubtle, alignItems: 'center', justifyContent: 'center' }}>
                 {i <= stepIdx ? <Check size={12} color="#fff" strokeWidth={3} /> : <T v="caption" tone="tertiary">{i + 1}</T>}
@@ -54,11 +54,11 @@ export function OrderCard({ o }: { o: Order }) {
       <Row style={{ justifyContent: 'flex-end', flexWrap: 'wrap', padding: spacing.md, borderTopWidth: 1, borderColor: c.borderDefault }}>
         {o.role === 'buyer' && o.status === 'pending_payment' ? <Button title="Thanh toán" size="sm" onPress={() => router.push({ pathname: '/order/[id]', params: { id: o.id } })} /> : null}
         {o.role === 'seller' && o.status === 'paid' ? <Button title="Xác nhận đã gửi hàng" size="sm" loading={act.isPending} onPress={() => act.mutate({ path: 'ship' })} /> : null}
-        {o.role === 'buyer' && (o.status === 'paid' || o.status === 'shipping') ? <Button title="Đã nhận hàng" size="sm" loading={act.isPending} onPress={() => act.mutate({ path: 'complete' })} /> : null}
+        {o.role === 'buyer' && (o.status === 'shipping' || (o.status === 'paid' && o.deliveryMethod === 'meetup')) ? <Button title="Đã nhận hàng" size="sm" loading={act.isPending} onPress={() => act.mutate({ path: 'complete' })} /> : null}
         {o.status === 'pending_payment' || o.status === 'paid' ? (
           <Button title="Huỷ đơn" size="sm" variant="outline" onPress={() => Alert.alert('Huỷ đơn hàng này?', undefined, [{ text: 'Không', style: 'cancel' }, { text: 'Huỷ đơn', style: 'destructive', onPress: () => act.mutate({ path: 'cancel' }) }])} />
         ) : null}
-        {o.role === 'buyer' && o.status === 'completed' ? (
+        {o.role === 'buyer' && o.status === 'completed' && !o.reviewed ? (
           <Row>
             {[1, 2, 3, 4, 5].map((i) => (
               <Pressable key={i} onPress={() => setRating(i)} hitSlop={4}><Star size={22} color="#fdb022" fill={i <= rating ? '#fdb022' : 'transparent'} /></Pressable>

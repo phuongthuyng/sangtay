@@ -21,7 +21,7 @@ export const users = pgTable('users', {
   verified: boolean('verified').notNull().default(false),
   /** Cửa hàng (bán chuyên) hay cá nhân */
   isShop: boolean('is_shop').notNull().default(false),
-  /** Số dư ví Sang Tay (VNĐ) — bản demo */
+  /** Số dư ví Sang Tay (VNĐ). Chỉ thay đổi qua lib/wallet để luôn khớp với wallet_transactions */
   walletBalance: bigint('wallet_balance', { mode: 'number' }).notNull().default(0),
   createdAt: createdAt(),
   lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
@@ -44,7 +44,7 @@ export const listings = pgTable('listings', {
   /** Toạ độ gần đúng của tin đăng (Goong geocode / GPS / tâm quận) */
   lat: doublePrecision('lat'),
   lng: doublePrecision('lng'),
-  status: text('status', { enum: ['active', 'sold', 'hidden', 'expired'] }).notNull().default('active'),
+  status: text('status', { enum: ['active', 'reserved', 'sold', 'hidden', 'expired'] }).notNull().default('active'),
   isPriority: boolean('is_priority').notNull().default(false),
   allowShipping: boolean('allow_shipping').notNull().default(false),
   attributes: jsonb('attributes').$type<Record<string, string>>().notNull().default({}),
@@ -105,7 +105,7 @@ export const orders = pgTable('orders', {
   listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'restrict' }),
   buyerId: uuid('buyer_id').notNull().references(() => users.id),
   sellerId: uuid('seller_id').notNull().references(() => users.id),
-  status: text('status', { enum: ['pending_payment', 'paid', 'shipping', 'completed', 'cancelled'] }).notNull(),
+  status: text('status', { enum: ['pending_payment', 'paid', 'shipping', 'disputed', 'completed', 'cancelled'] }).notNull(),
   paymentMethod: text('payment_method', { enum: ['wallet', 'vnpay', 'bank', 'cod'] }).notNull(),
   amount: bigint('amount', { mode: 'number' }).notNull(),
   shippingFee: bigint('shipping_fee', { mode: 'number' }).notNull(),
@@ -121,9 +121,59 @@ export const orders = pgTable('orders', {
   paidAt: timestamp('paid_at', { withTimezone: true }),
   /** Mã giao dịch VNPay / mã tham chiếu ngân hàng */
   paymentRef: text('payment_ref'),
+  /** Tên và ảnh lúc đặt: người bán có thể sửa tin sau đó */
+  listingTitle: text('listing_title').notNull(),
+  listingImage: text('listing_image'),
+  carrier: text('carrier'),
+  trackingCode: text('tracking_code'),
+  cancelReason: text('cancel_reason'),
+  deadlineAt: timestamp('deadline_at', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('orders_buyer_idx').on(t.buyerId), index('orders_seller_idx').on(t.sellerId)]);
+}, (t) => [index('orders_buyer_idx').on(t.buyerId), index('orders_seller_idx').on(t.sellerId), index('orders_deadline_idx').on(t.deadlineAt)]);
+
+export const orderEvents = pgTable('order_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['created', 'paid', 'shipped', 'completed', 'cancelled', 'disputed', 'dispute_rejected', 'refunded'] }).notNull(),
+  actor: text('actor', { enum: ['buyer', 'seller', 'admin'] }),
+  note: text('note'),
+  createdAt: createdAt(),
+}, (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)]);
+
+export const disputes = pgTable('disputes', {
+  orderId: uuid('order_id').primaryKey().references(() => orders.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull(),
+  detail: text('detail').notNull(),
+  images: jsonb('images').$type<string[]>().notNull().default([]),
+  sellerReply: text('seller_reply'),
+  status: text('status', { enum: ['open', 'escalated', 'refunded', 'released'] }).notNull().default('open'),
+  createdAt: createdAt(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+});
+
+export const walletTransactions = pgTable('wallet_transactions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['opening', 'payout', 'refund', 'purchase', 'withdrawal', 'withdrawal_returned', 'promotion'] }).notNull(),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  balanceAfter: bigint('balance_after', { mode: 'number' }).notNull(),
+  note: text('note').notNull(),
+  orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (t) => [index('wallet_transactions_user_idx').on(t.userId, t.createdAt)]);
+
+export const withdrawals = pgTable('withdrawals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  bankName: text('bank_name').notNull(),
+  accountNo: text('account_no').notNull(),
+  accountName: text('account_name').notNull(),
+  status: text('status', { enum: ['pending', 'paid', 'rejected'] }).notNull().default('pending'),
+  createdAt: createdAt(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+}, (t) => [index('withdrawals_user_idx').on(t.userId)]);
 
 export const reviews = pgTable('reviews', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -169,7 +219,7 @@ export const paymentEvents = pgTable('payment_events', {
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing'] }).notNull(),
+  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing', 'wallet'] }).notNull(),
   title: text('title').notNull(),
   body: text('body').notNull(),
   link: text('link'),

@@ -1,4 +1,4 @@
-import { WARRANTY_FIELD, conditionLabel, formatDistance, formatPrice, timeAgo, type ListingCard } from '@sangtay/shared';
+import { LISTING_STATUS_LABEL, WARRANTY_FIELD, conditionLabel, formatDistance, formatPrice, timeAgo, type ListingCard } from '@sangtay/shared';
 import { BadgeCheck, Camera, Heart, MapPin, Truck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth';
@@ -82,7 +82,7 @@ export function ProductCard({ listing, layout = 'grid' }: { listing: ListingCard
       <div className="relative aspect-square overflow-hidden">
         <Media src={listing.image} category={listing.category} alt={listing.title} className="size-full transition duration-300 group-hover:scale-105" />
         {listing.isPriority && <Badge tone="brand" className="absolute left-2 top-2">Tin ưu tiên</Badge>}
-        {listing.status === 'sold' && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-label-l text-white">Đã bán</span>}
+        {(listing.status === 'sold' || listing.status === 'reserved') && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-label-l text-white">{LISTING_STATUS_LABEL[listing.status]}</span>}
         <SaveButton listing={listing} className="absolute right-2 top-2" />
         <PhotoCount n={listing.imageCount} />
       </div>

@@ -61,7 +61,7 @@ meRouter.get('/listings', requireAuth, async (req, res) => {
       ? and(eq(L.status, 'active'), sql`${L.expiresAt} <= now()`)
       : status === 'active'
         ? and(eq(L.status, 'active'), sql`${L.expiresAt} > now()`)
-        : eq(L.status, status as 'sold' | 'hidden');
+        : eq(L.status, status as 'reserved' | 'sold' | 'hidden');
   const items = await listCards({ where: and(eq(L.sellerId, userId), statusCond), orderBy: [desc(L.updatedAt)], limit: 100, viewerId: userId });
   const extras = await db.select({
     id: L.id, expiresAt: L.expiresAt,
@@ -78,13 +78,14 @@ meRouter.get('/listings/stats', requireAuth, async (req, res) => {
   const userId = me(req).id;
   const [s] = await db.select({
     active: sql<number>`count(*) filter (where ${L.status} = 'active' and ${L.expiresAt} > now())::int`,
+    reserved: sql<number>`count(*) filter (where ${L.status} = 'reserved')::int`,
     expired: sql<number>`count(*) filter (where ${L.status} = 'active' and ${L.expiresAt} <= now())::int`,
     sold: sql<number>`count(*) filter (where ${L.status} = 'sold')::int`,
     hidden: sql<number>`count(*) filter (where ${L.status} = 'hidden')::int`,
     totalViews: sql<number>`coalesce(sum(${L.views}), 0)::int`,
   }).from(L).where(eq(L.sellerId, userId));
   const out: MyListingStats = {
-    active: Number(s?.active ?? 0), expired: Number(s?.expired ?? 0), sold: Number(s?.sold ?? 0),
+    active: Number(s?.active ?? 0), reserved: Number(s?.reserved ?? 0), expired: Number(s?.expired ?? 0), sold: Number(s?.sold ?? 0),
     hidden: Number(s?.hidden ?? 0), totalViews: Number(s?.totalViews ?? 0),
   };
   res.json(out);

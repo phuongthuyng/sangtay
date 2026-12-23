@@ -2,11 +2,11 @@ import type { Order } from '@sangtay/shared';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
-const DONE: Record<Order['status'], number> = { pending_payment: 1, paid: 2, shipping: 3, completed: 4, cancelled: 0 };
+const DONE: Record<Order['status'], number> = { pending_payment: 1, paid: 2, shipping: 3, disputed: 3, completed: 4, cancelled: 0 };
 
 export function OrderSteps({ order }: { order: Order }) {
   const steps = [
-    'Đã đặt', order.paymentMethod === 'cod' ? 'Đã xác nhận' : 'Đã thanh toán', order.deliveryMethod === 'meetup' ? 'Hẹn gặp' : 'Đang giao', 'Đã nhận',
+    'Đã đặt', order.paymentMethod === 'cod' ? 'Đã xác nhận' : 'Đã thanh toán', order.deliveryMethod === 'meetup' ? 'Gặp nhau' : 'Đang giao', 'Đã nhận',
   ];
   const done = DONE[order.status];
   return (

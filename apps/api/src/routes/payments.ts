@@ -4,9 +4,9 @@ import { Router, type Request } from 'express';
 import { db, schema } from '../db';
 import { env } from '../env';
 import { HttpError } from '../lib/http';
+import { markOrderPaid } from '../lib/orders';
 import { findOrderCode } from '../lib/vietqr';
 import { orderCodeFromTxnRef, verifyVnpReturn, VNP_MESSAGES } from '../lib/vnpay';
-import { markOrderPaid } from './orders';
 
 const { orders: O } = schema;
 export const paymentsRouter = Router();
@@ -42,8 +42,10 @@ paymentsRouter.get(['/vnpay/return/web', '/vnpay/return/app/:to'], async (req: R
   const o = r.valid ? await orderByCode(orderCodeFromTxnRef(r.txnRef)) : null;
   let ok = false;
   if (o && r.success && r.amount === o.total) {
-    const result = await markOrderPaid(o.id, { provider: 'vnpay', ref: r.transactionNo, amount: r.amount, payload: r.params });
-    ok = result === 'paid' || result === 'already';
+    await markOrderPaid(o.id, { provider: 'vnpay', ref: r.transactionNo, amount: r.amount, payload: r.params });
+    // IPN có thể đã ghi nhận trước, nên đọc lại đơn thay vì dựa vào kết quả của lần gọi này
+    const [now] = await db.select({ status: O.status }).from(O).where(eq(O.id, o.id));
+    ok = Boolean(now && now.status !== 'pending_payment' && now.status !== 'cancelled');
   }
   const status = ok ? 'success' : 'failed';
   const message = ok ? '' : !r.valid ? 'Chữ ký không hợp lệ' : (VNP_MESSAGES[r.responseCode] ?? 'Thanh toán chưa thành công');

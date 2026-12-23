@@ -1,7 +1,7 @@
 import { PAYMENT_METHODS, SHIPPING_FEE, formatPrice, serviceFee, type Order, type PaymentMethod } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Banknote, CheckCircle2, CreditCard, QrCode, ShieldCheck } from 'lucide-react-native';
+import { Banknote, Wallet, CheckCircle2, CreditCard, QrCode, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { useFeatures, useListing } from '@/lib/queries';
 import { radius, spacing, useColors } from '@/lib/theme';
 
-const ICONS = { vnpay: CreditCard, bank: QrCode, cod: Banknote } as const;
+const ICONS = { vnpay: CreditCard, bank: QrCode, cod: Banknote, Wallet, wallet: Wallet } as const;
 
 export default function CheckoutScreen() {
   return <AuthGate><Checkout /></AuthGate>;
@@ -27,7 +27,10 @@ function Checkout() {
   const listing = useListing(id);
   const features = useFeatures();
   const [method, setMethod] = useState<PaymentMethod>('vnpay');
-  const available = (m: PaymentMethod) => m === 'cod' || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
+  const l = listing.data;
+  const fee = serviceFee(l?.price ?? 0, method);
+  const total = (l?.price ?? 0) + SHIPPING_FEE + fee;
+  const available = (m: PaymentMethod) => m === 'wallet' ? (user?.walletBalance ?? 0) >= total : m === 'cod' || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
   const [form, setForm] = useState({ shippingName: user?.name ?? '', shippingPhone: user?.phone ?? '', shippingAddress: '', note: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -52,10 +55,7 @@ function Checkout() {
   });
 
   if (listing.isLoading) return <Loading />;
-  const l = listing.data;
   if (!l) return null;
-  const fee = serviceFee(l.price);
-  const total = l.price + SHIPPING_FEE + fee;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>

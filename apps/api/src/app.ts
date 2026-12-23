@@ -15,6 +15,7 @@ import { ordersRouter } from './routes/orders';
 import { paymentsRouter } from './routes/payments';
 import { uploadsRouter } from './routes/uploads';
 import { meRouter, usersRouter } from './routes/users';
+import { walletRouter } from './routes/wallet';
 
 export function createApp() {
   const app = express();
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/api/listings', listingsRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/me', meRouter);
+  app.use('/api/wallet', walletRouter);
   app.use('/api/conversations', conversationsRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/orders', ordersRouter);

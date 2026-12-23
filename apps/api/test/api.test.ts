@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { shipOrder } from '../src/lib/orders';
 import { setGoogleVerifier } from '../src/lib/google';
 import { sentMails } from '../src/lib/mail';
 import { sentPushes } from '../src/lib/push';
@@ -119,6 +120,9 @@ describe('Chat & mua hàng', () => {
 
     const sellerBefore = (await request(app).get(`/api/users/${paid.body.counterpart.id}`)).body;
     expect(sellerBefore.id).toBeTruthy();
+    const early = await request(app).post(`/api/orders/${order.body.id}/complete`).set('authorization', `Bearer ${token}`);
+    expect(early.status).toBe(409);
+    await shipOrder(order.body.id, paid.body.counterpart.id, {});
     const done = await request(app).post(`/api/orders/${order.body.id}/complete`).set('authorization', `Bearer ${token}`);
     expect(done.body.status).toBe('completed');
     const review = await request(app).post(`/api/orders/${order.body.id}/review`).set('authorization', `Bearer ${token}`).send({ rating: 5, comment: 'Tuyệt vời' });

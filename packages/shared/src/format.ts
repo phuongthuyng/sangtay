@@ -5,6 +5,9 @@ export function formatPrice(vnd: number | null | undefined): string {
   return new Intl.NumberFormat('vi-VN').format(vnd).replace(/,/g, '.') + ' đ';
 }
 
+/** Số dư, phí: 0 vẫn là "0 đ", không phải "Cho tặng" */
+export const formatMoney = (vnd: number) => `${new Intl.NumberFormat('vi-VN').format(vnd).replace(/,/g, '.')} đ`;
+
 /** 18500000 → "18,5 triệu"; 2500000000 → "2,5 tỷ" */
 export function formatPriceShort(vnd: number): string {
   const fmt = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');

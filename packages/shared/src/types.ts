@@ -1,5 +1,5 @@
-export type ListingStatus = 'active' | 'sold' | 'hidden' | 'expired';
-export type OrderStatus = 'pending_payment' | 'paid' | 'shipping' | 'completed' | 'cancelled';
+export type ListingStatus = 'active' | 'reserved' | 'sold' | 'hidden' | 'expired';
+export type OrderStatus = 'pending_payment' | 'paid' | 'shipping' | 'disputed' | 'completed' | 'cancelled';
 
 export interface PublicUser {
   id: string;
@@ -123,7 +123,6 @@ export interface Order {
   id: string;
   code: string;
   status: OrderStatus;
-  /** wallet: đơn cũ trả bằng ví demo */
   paymentMethod: 'wallet' | 'vnpay' | 'bank' | 'cod';
   paidAt: string | null;
   /** Mã giao dịch của cổng thanh toán (VNPay) */
@@ -145,6 +144,61 @@ export interface Order {
   role: 'buyer' | 'seller';
   listing: Pick<ListingCard, 'id' | 'slug' | 'title' | 'image' | 'price'>;
   counterpart: Pick<PublicUser, 'id' | 'name' | 'avatarUrl'>;
+  carrier: string | null;
+  trackingCode: string | null;
+  cancelReason: string | null;
+  /** Đến giờ này hệ thống tự xử lý bước tiếp theo: huỷ đơn, hoàn tất hoặc hoàn tiền */
+  deadlineAt: string | null;
+  dispute: OrderDispute | null;
+  /** Chỉ có khi xem chi tiết một đơn */
+  events?: OrderEvent[];
+}
+
+export interface OrderDispute {
+  reason: string;
+  detail: string;
+  images: string[];
+  sellerReply: string | null;
+  /** open: chờ người bán trả lời; escalated: chờ quản trị viên quyết định */
+  status: 'open' | 'escalated' | 'refunded' | 'released';
+  createdAt: string;
+}
+
+export interface OrderEvent {
+  type: 'created' | 'paid' | 'shipped' | 'completed' | 'cancelled' | 'disputed' | 'dispute_rejected' | 'refunded';
+  /** null: hệ thống tự thực hiện */
+  by: 'buyer' | 'seller' | 'admin' | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  type: 'opening' | 'payout' | 'refund' | 'purchase' | 'withdrawal' | 'withdrawal_returned' | 'promotion';
+  /** Dương: tiền vào, âm: tiền ra */
+  amount: number;
+  balanceAfter: number;
+  note: string;
+  orderId: string | null;
+  createdAt: string;
+}
+
+export interface Withdrawal {
+  id: string;
+  amount: number;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  status: 'pending' | 'paid' | 'rejected';
+  createdAt: string;
+}
+
+export interface Wallet {
+  balance: number;
+  /** Tiền hàng của các đơn đang bán, về ví khi đơn hoàn tất */
+  held: number;
+  transactions: WalletTransaction[];
+  withdrawals: Withdrawal[];
 }
 
 export interface BankTransferInfo {
@@ -184,7 +238,7 @@ export interface MyReviews {
 
 export interface AppNotification {
   id: string;
-  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing';
+  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing' | 'wallet';
   title: string;
   body: string;
   /** Đường dẫn trên web */
@@ -222,6 +276,7 @@ export interface PriceSuggestion {
 
 export interface MyListingStats {
   active: number;
+  reserved: number;
   sold: number;
   hidden: number;
   expired: number;
@@ -237,12 +292,22 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: 'Chờ thanh toán',
   paid: 'Đã thanh toán – chờ giao',
   shipping: 'Đang giao hàng',
+  disputed: 'Đang khiếu nại',
   completed: 'Hoàn tất',
   cancelled: 'Đã huỷ',
 };
 
+/** COD chưa thu tiền và hẹn gặp không có vận chuyển nên cần nhãn riêng */
+export function orderStatusLabel(o: Pick<Order, 'status' | 'paymentMethod' | 'deliveryMethod'>): string {
+  if (o.status === 'paid' && o.paymentMethod === 'cod') return o.deliveryMethod === 'meetup' ? 'Đã xác nhận – chờ gặp' : 'Đã xác nhận – chờ giao';
+  if (o.status === 'paid' && o.deliveryMethod === 'meetup') return 'Đã thanh toán – chờ gặp';
+  if (o.status === 'shipping' && o.deliveryMethod === 'meetup') return 'Đã giao – chờ xác nhận';
+  return ORDER_STATUS_LABEL[o.status];
+}
+
 export const LISTING_STATUS_LABEL: Record<ListingStatus, string> = {
   active: 'Đang hiển thị',
+  reserved: 'Đang giao dịch',
   sold: 'Đã bán',
   hidden: 'Đã ẩn',
   expired: 'Hết hạn',

@@ -1,4 +1,4 @@
-import { formatPrice, formatPriceShort, formatTime, timeAgo, type Conversation, type Message } from '@sangtay/shared';
+import { LISTING_STATUS_LABEL, formatPrice, formatPriceShort, formatTime, timeAgo, type Conversation, type Message } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, BadgeCheck, Check, CheckCheck, Flag, HandCoins, ImageIcon, Loader2, MapPin, MessageCircle, MoreHorizontal, Search, Send, ShieldAlert, Smile, Tag, User,
@@ -278,7 +278,7 @@ function Thread({ conv }: { conv: Conversation }) {
             {conv.agreedPrice == null && conv.listing.negotiable && conv.listing.price > 0 && <Button variant="secondary" onClick={() => setOffering(true)}>Trả giá</Button>}
             {conv.role === 'buyer' && <Button onClick={() => nav(`/thanh-toan/${conv.listing.id}`)}>Mua ngay</Button>}
           </div>
-        ) : <span className="shrink-0 text-label-m text-fg-3">{conv.listing.status === 'sold' ? 'Đã bán' : 'Tin đã ẩn'}</span>}
+        ) : <span className="shrink-0 text-label-m text-fg-3">{LISTING_STATUS_LABEL[conv.listing.status]}</span>}
       </div>
       <div ref={scrollRef} onLoadCapture={toBottom} className="min-h-0 flex-1 space-y-5 overflow-y-auto bg-page px-4 py-5 lg:px-5">
         {isLoading ? <div className="flex justify-center py-8"><Spinner /></div> : groups.map((g) => (

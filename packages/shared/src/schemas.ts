@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATEGORIES, CONDITIONS, SORTS } from './categories';
 
 const phoneVN = z.string().trim().regex(/^(0|\+84)(3|5|7|8|9)\d{8}$/, 'Số điện thoại không hợp lệ');
+const imageUrl = z.string().min(1).max(500).refine((u) => /^(https:\/\/|\/uploads\/)/.test(u), 'Ảnh không hợp lệ');
 const categorySlugs = CATEGORIES.map((c) => c.slug) as [string, ...string[]];
 const conditionValues = CONDITIONS.map((c) => c.value) as [string, ...string[]];
 const sortValues = SORTS.map((s) => s.value) as [string, ...string[]];
@@ -87,7 +88,7 @@ export const messageInputSchema = z.object({
 });
 
 export const imageMessageSchema = z.object({
-  imageUrl: z.string().min(1).max(500).refine((u) => /^(https:\/\/|\/uploads\/)/.test(u), 'Ảnh không hợp lệ'),
+  imageUrl,
 });
 
 export const offerInputSchema = z.object({
@@ -119,12 +120,13 @@ export const PAYMENT_METHODS = [
   { value: 'vnpay', label: 'VNPay', hint: 'Thẻ ATM, Visa/Master, QR ngân hàng — Sang Tay giữ tiền đến khi bạn nhận hàng' },
   { value: 'bank', label: 'Chuyển khoản VietQR', hint: 'Quét mã QR bằng app ngân hàng bất kỳ' },
   { value: 'cod', label: 'Thanh toán khi nhận hàng (COD)', hint: 'Trả tiền mặt cho shipper' },
+  { value: 'wallet', label: 'Ví Sang Tay', hint: 'Trừ thẳng vào số dư ví' },
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]['value'];
 
 export const orderInputSchema = z.object({
   listingId: z.string().min(1),
-  paymentMethod: z.enum(['vnpay', 'bank', 'cod'], 'Chọn phương thức thanh toán'),
+  paymentMethod: z.enum(['vnpay', 'bank', 'cod', 'wallet'], 'Chọn phương thức thanh toán'),
   shippingName: z.string().trim().min(2, 'Nhập họ tên người nhận'),
   shippingPhone: phoneVN,
   shippingAddress: z.string().trim().min(8, 'Nhập địa chỉ nhận hàng'),
@@ -166,7 +168,57 @@ export type DeliveryMethod = (typeof DELIVERY_METHODS)[number]['value'];
 
 /** Phí cố định cho bản demo */
 export const SHIPPING_FEE = 30_000;
-export const serviceFee = (amount: number) => Math.min(Math.round(amount * 0.01 / 1000) * 1000, 50_000);
+/** Phí bảo vệ người mua. COD không có vì Sang Tay không giữ tiền của đơn đó */
+export const serviceFee = (amount: number, method?: PaymentMethod) =>
+  method === 'cod' ? 0 : Math.min(Math.round(amount * 0.01 / 1000) * 1000, 50_000);
+
+/** Thời hạn của từng bước, tính bằng giờ. Quá hạn thì hệ thống tự xử lý để không bên nào bị treo tiền */
+export const ORDER_DEADLINE_HOURS = {
+  pay: 0.5,
+  ship: 72,
+  meet: 168,
+  /** Từ lúc gửi hàng đến lúc tự hoàn tất */
+  confirm: 168,
+  confirmMeetup: 72,
+  /** Người bán trả lời khiếu nại */
+  disputeReply: 72,
+} as const;
+
+export const CARRIERS = ['Giao Hàng Nhanh', 'Giao Hàng Tiết Kiệm', 'Viettel Post', 'J&T Express', 'SPX Express', 'VNPost', 'Tự giao'] as const;
+
+export const shipInputSchema = z.object({
+  carrier: z.enum(CARRIERS).optional(),
+  trackingCode: z.string().trim().max(40).optional(),
+});
+
+export const cancelInputSchema = z.object({ reason: z.string().trim().max(200).optional() });
+
+export const DISPUTE_REASONS = [
+  { value: 'not_received', label: 'Chưa nhận được hàng' },
+  { value: 'not_as_described', label: 'Hàng không đúng mô tả' },
+  { value: 'damaged', label: 'Hàng hỏng, thiếu phụ kiện' },
+  { value: 'fake', label: 'Hàng giả, hàng nhái' },
+] as const;
+
+export const disputeInputSchema = z.object({
+  reason: z.enum(DISPUTE_REASONS.map((r) => r.value) as [string, ...string[]], 'Chọn lý do'),
+  detail: z.string().trim().min(10, 'Mô tả vấn đề tối thiểu 10 ký tự').max(1000),
+  images: z.array(imageUrl).max(6, 'Tối đa 6 ảnh').default([]),
+});
+
+export const disputeReplySchema = z.object({
+  accept: z.boolean(),
+  reply: z.string().trim().max(1000).optional(),
+}).refine((d) => d.accept || (d.reply?.length ?? 0) >= 10, { path: ['reply'], message: 'Nêu lý do từ chối tối thiểu 10 ký tự' });
+
+export const MIN_WITHDRAWAL = 50_000;
+
+export const withdrawalInputSchema = z.object({
+  amount: z.coerce.number().int().min(MIN_WITHDRAWAL, 'Rút tối thiểu 50.000 đ'),
+  bankName: z.string().trim().min(2, 'Nhập tên ngân hàng').max(60),
+  accountNo: z.string().trim().regex(/^\d{6,20}$/, 'Số tài khoản gồm 6–20 chữ số'),
+  accountName: z.string().trim().min(2, 'Nhập tên chủ tài khoản').max(80),
+});
 
 export interface VoucherRule { type: 'shipping' | 'fixed' | 'percent'; value: number; maxDiscount: number | null; minOrder: number }
 

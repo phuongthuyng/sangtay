@@ -6,7 +6,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, sql, type SQL } from 
 import { Router } from 'express';
 import { db, schema } from '../db';
 import { me, optionalAuth, requireAuth } from '../lib/auth';
-import { forbidden, notFound, param, parse } from '../lib/http';
+import { forbidden, HttpError, notFound, param, parse } from '../lib/http';
 import { resolveListingLocation } from '../lib/goong';
 import { notify } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
@@ -219,8 +219,15 @@ async function ownListing(req: Parameters<typeof me>[0]) {
   return l;
 }
 
-listingsRouter.put('/:id', requireAuth, async (req, res) => {
+/** Tin đang được giữ cho một đơn hàng thì không được sửa, mở bán lại hay xoá cho tới khi đơn kết thúc */
+async function editableListing(req: Parameters<typeof me>[0]) {
   const l = await ownListing(req);
+  if (l.status === 'reserved') throw new HttpError(409, 'Tin đang có đơn hàng, hãy hoàn tất hoặc huỷ đơn trước');
+  return l;
+}
+
+listingsRouter.put('/:id', requireAuth, async (req, res) => {
+  const l = await editableListing(req);
   const input = parse(listingInputSchema, req.body);
   const moved = input.lat != null || input.address || input.district !== l.district || input.province !== l.province;
   const loc = moved ? await resolveListingLocation(input) : { lat: l.lat, lng: l.lng };
@@ -242,7 +249,7 @@ listingsRouter.put('/:id', requireAuth, async (req, res) => {
 });
 
 listingsRouter.patch('/:id/status', requireAuth, async (req, res) => {
-  const l = await ownListing(req);
+  const l = await editableListing(req);
   const { status } = parse(listingStatusSchema, req.body);
   await db.update(L).set({ status, updatedAt: new Date() }).where(eq(L.id, l.id));
   res.json({ ok: true });
@@ -250,7 +257,7 @@ listingsRouter.patch('/:id/status', requireAuth, async (req, res) => {
 
 /** Gia hạn / đẩy tin lên đầu: làm mới ngày đăng và hạn hiển thị 60 ngày */
 listingsRouter.post('/:id/renew', requireAuth, async (req, res) => {
-  const l = await ownListing(req);
+  const l = await editableListing(req);
   await db.update(L).set({
     status: l.status === 'sold' ? 'sold' : 'active', createdAt: new Date(), updatedAt: new Date(),
     expiresAt: sql`now() + interval '60 days'`,
@@ -259,7 +266,7 @@ listingsRouter.post('/:id/renew', requireAuth, async (req, res) => {
 });
 
 listingsRouter.delete('/:id', requireAuth, async (req, res) => {
-  const l = await ownListing(req);
+  const l = await editableListing(req);
   const [hasOrder] = await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.listingId, l.id)).limit(1);
   if (hasOrder) {
     await db.update(L).set({ status: 'hidden' }).where(eq(L.id, l.id));

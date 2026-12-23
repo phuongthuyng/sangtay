@@ -1,6 +1,6 @@
 import { LISTING_STATUS_LABEL, categoryBySlug, formatPrice, formatTime, timeAgo } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Eye, EyeOff, Heart, MessageCircle, MoreHorizontal, Pencil, Plus, Store, Trash2, Zap } from 'lucide-react';
+import { Check, Clock, Eye, EyeOff, Heart, MessageCircle, MoreHorizontal, Package, Pencil, Plus, Store, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Media } from '@/components/Media';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/cn';
 import { clearDraft, readDraft, type Draft } from '@/lib/draft';
 import { useMyListings, useMyStats, type MyListing } from '@/lib/queries';
 
-const TABS = [['active', 'Đang hiển thị'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn'], ['draft', 'Tin nháp']] as const;
+const TABS = [['active', 'Đang hiển thị'], ['reserved', 'Đang giao dịch'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn'], ['draft', 'Tin nháp']] as const;
 type Tab = (typeof TABS)[number][0];
 type ListedTab = Exclude<Tab, 'draft'>;
 
@@ -28,6 +28,7 @@ function Row({ l, tab }: { l: MyListing; tab: ListedTab }) {
     onError: toastError,
   });
   const setStatus = (status: string, done: string) => { setMenu(false); act.mutate({ path: '/status', method: 'PATCH', body: { status }, done }); };
+  const canEdit = tab !== 'sold' && tab !== 'reserved';
   const daysLeft = Math.ceil((new Date(l.expiresAt).getTime() - Date.now()) / 864e5);
   const menuItem = 'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left hover:bg-subtle';
   return (
@@ -49,15 +50,16 @@ function Row({ l, tab }: { l: MyListing; tab: ListedTab }) {
       <div className="flex w-full items-center gap-2 sm:w-auto">
         {(tab === 'active' || tab === 'expired') && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending} icon={<Zap className="size-4" />} onClick={() => act.mutate({ path: '/renew', done: tab === 'expired' ? 'Đã gia hạn 60 ngày' : 'Tin đã lên đầu danh mục' })}>{tab === 'expired' ? 'Gia hạn' : 'Đẩy tin'}</Button>}
         {tab === 'hidden' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" disabled={act.isPending} icon={<Eye className="size-4" />} onClick={() => setStatus('active', 'Tin đã hiển thị lại')}>Hiện lại</Button>}
-        {tab !== 'sold' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa</Button>}
-        {tab !== 'sold' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" disabled={act.isPending} icon={<Check className="size-4" />} onClick={() => setStatus('sold', 'Đã chuyển sang mục Đã bán')}>Đã bán</Button>}
+        {canEdit && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa</Button>}
+        {tab === 'reserved' && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="secondary" icon={<Package className="size-4" />} onClick={() => nav('/don-hang?loai=ban')}>Xem đơn</Button>}
+        {canEdit && <Button size="sm" className="h-9 flex-1 sm:flex-none" variant="outline" disabled={act.isPending} icon={<Check className="size-4" />} onClick={() => setStatus('sold', 'Đã chuyển sang mục Đã bán')}>Đã bán</Button>}
         <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
           <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} className="flex size-9 items-center justify-center rounded-full hover:bg-subtle" aria-label="Thêm thao tác"><MoreHorizontal className="size-5" /></button>
           {menu && (
             <div className="absolute right-0 top-10 z-20 w-48 rounded-lg border border-line bg-surface p-1.5 shadow-lg">
               <Link to={listingHref(l)} className={menuItem}><Store className="size-4" />Xem tin</Link>
               {tab === 'active' && <button type="button" className={menuItem} onClick={() => setStatus('hidden', 'Đã ẩn tin')}><EyeOff className="size-4" />Ẩn tin</button>}
-              <button type="button" className={cn(menuItem, 'text-danger-fg hover:bg-danger-subtle')} onClick={() => { setMenu(false); setDeleting(true); }}><Trash2 className="size-4" />Xoá tin</button>
+              {tab !== 'reserved' && <button type="button" className={cn(menuItem, 'text-danger-fg hover:bg-danger-subtle')} onClick={() => { setMenu(false); setDeleting(true); }}><Trash2 className="size-4" />Xoá tin</button>}
             </div>
           )}
         </div>

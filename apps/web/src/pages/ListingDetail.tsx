@@ -1,4 +1,4 @@
-import { SHIPPING_FEE, categoryBySlug, conditionLabel, formatPrice, formatPriceShort, timeAgo, type Conversation } from '@sangtay/shared';
+import { LISTING_STATUS_LABEL, SHIPPING_FEE, categoryBySlug, conditionLabel, formatPrice, formatPriceShort, timeAgo, type Conversation } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, BadgeCheck, Calendar, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, Cog, Cpu, Eye, Flag, Fuel, Gauge, HardDrive,
@@ -108,7 +108,7 @@ export default function ListingDetail() {
           <Card className="p-3"><Gallery images={l.images} category={l.category} title={l.title} priority={l.isPriority} /></Card>
           <Card className="space-y-6 p-6">
             <div className="space-y-3">
-              {l.status !== 'active' && <Badge tone={l.status === 'sold' ? 'danger' : 'neutral'}>{l.status === 'sold' ? 'Đã bán' : 'Tin đang ẩn'}</Badge>}
+              {l.status !== 'active' && <Badge tone={l.status === 'sold' ? 'danger' : l.status === 'reserved' ? 'warning' : 'neutral'}>{LISTING_STATUS_LABEL[l.status]}</Badge>}
               <h1 className="text-h1">{l.title}</h1>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-price-l text-price">{formatPrice(l.price)}</p>

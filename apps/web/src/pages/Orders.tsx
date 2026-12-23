@@ -13,8 +13,8 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useOrders } from '@/lib/queries';
 
-const TONE: Record<Order['status'], 'warning' | 'info' | 'brand-subtle' | 'success' | 'neutral'> = {
-  pending_payment: 'warning', paid: 'info', shipping: 'brand-subtle', completed: 'success', cancelled: 'neutral',
+const TONE: Record<Order['status'], 'warning' | 'info' | 'brand-subtle' | 'success' | 'danger' | 'neutral'> = {
+  pending_payment: 'warning', paid: 'info', shipping: 'brand-subtle', disputed: 'danger', completed: 'success', cancelled: 'neutral',
 };
 
 function ReviewDialog({ o, onClose }: { o: Order; onClose: () => void }) {

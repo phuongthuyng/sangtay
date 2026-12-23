@@ -1,5 +1,5 @@
 import {
-  DELIVERY_METHODS, PAYMENT_METHODS, SHIPPING_FEE, formatPrice, orderInputSchema, serviceFee, voucherDiscount, type DeliveryMethod, type Order, type PaymentMethod,
+  DELIVERY_METHODS, PAYMENT_METHODS, SHIPPING_FEE, formatMoney, formatPrice, orderInputSchema, serviceFee, voucherDiscount, type DeliveryMethod, type Order, type PaymentMethod,
 } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Lock, MapPin, ShieldCheck, Tag, X } from 'lucide-react';
@@ -17,6 +17,7 @@ const LOGO: Record<PaymentMethod, { text: string; className: string }> = {
   vnpay: { text: 'VN', className: 'bg-[#0055a5]' },
   bank: { text: 'QR', className: 'bg-[#d2232a]' },
   cod: { text: 'COD', className: 'bg-[#2f3747]' },
+  wallet: { text: 'Ví', className: 'bg-brand' },
 };
 
 function Option({ selected, disabled, onSelect, logo, title, hint, extra }: { selected: boolean; disabled?: boolean; onSelect: () => void; logo?: ReactNode; title: string; hint: string; extra?: ReactNode }) {
@@ -78,7 +79,7 @@ export default function Checkout() {
   const { data: l, isLoading } = useListing(listingId);
   const lastOrder = useOrders('buyer').data?.find((o) => o.deliveryMethod === 'shipping');
   const features = useFeatures();
-  const available = (m: PaymentMethod) => m === 'cod' || !features || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
+  const available = (m: PaymentMethod) => m === 'cod' || m === 'wallet' || !features || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
   const [method, setMethod] = useState<PaymentMethod>('vnpay');
   const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
   const [voucher, setVoucher] = useState('');
@@ -119,7 +120,7 @@ export default function Checkout() {
   if (isLoading || !l) return <div className="flex justify-center py-24"><Spinner /></div>;
   const amount = l.agreedPrice ?? l.price;
   const shippingFee = meetup ? 0 : SHIPPING_FEE;
-  const fee = serviceFee(amount);
+  const fee = serviceFee(amount, method);
   const rule = voucherCode && vouchers?.find((v) => v.code === voucherCode);
   const discount = rule ? voucherDiscount(rule, amount, shippingFee) : 0;
   const total = amount + shippingFee + fee - discount;
@@ -143,7 +144,7 @@ export default function Checkout() {
   const summary: [string, string][] = [
     [l.agreedPrice != null ? 'Giá đã chốt với người bán' : 'Giá sản phẩm', formatPrice(amount)],
     ['Phí vận chuyển', shippingFee ? formatPrice(shippingFee) : 'Miễn phí'],
-    ['Phí bảo vệ người mua', formatPrice(fee)],
+    ...(method === 'cod' ? [] : [['Phí bảo vệ người mua', formatPrice(fee)] as [string, string]]),
   ];
 
   return (
@@ -184,11 +185,12 @@ export default function Checkout() {
             <h2 className="text-h3">Phương thức thanh toán</h2>
             <div role="radiogroup" aria-label="Phương thức thanh toán" className="space-y-3">
               {PAYMENT_METHODS.map((m) => {
-                const enabled = available(m.value);
+                const short = m.value === 'wallet' && (user?.walletBalance ?? 0) < total;
+                const enabled = available(m.value) && !short;
                 return (
                   <Option key={m.value} selected={method === m.value} disabled={!enabled} onSelect={() => setMethod(m.value)}
                     logo={<span className={cn('flex size-10 shrink-0 items-center justify-center rounded-md text-label-s text-white', LOGO[m.value].className)}>{LOGO[m.value].text}</span>}
-                    title={m.value === 'cod' && meetup ? 'Tiền mặt khi gặp' : m.label} hint={!enabled ? 'Tạm chưa hỗ trợ' : m.value === 'cod' && meetup ? 'Kiểm tra hàng rồi trả tiền cho người bán' : m.hint} />
+                    title={m.value === 'cod' && meetup ? 'Tiền mặt khi gặp' : m.label} hint={m.value === 'wallet' ? `Số dư ${formatMoney(user?.walletBalance ?? 0)}${short ? ', chưa đủ cho đơn này' : ''}` : !enabled ? 'Tạm chưa hỗ trợ' : m.value === 'cod' && meetup ? 'Kiểm tra hàng rồi trả tiền cho người bán' : m.hint} />
                 );
               })}
             </div>

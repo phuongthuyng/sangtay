@@ -59,7 +59,7 @@ describe('Trả giá trong chat', () => {
     expect((await get('lan', `/listings/${ids[0]}`)).body.agreedPrice).toBe(17_500_000);
     expect((await get('khoa', `/listings/${ids[0]}`)).body.agreedPrice).toBeNull();
     const o = await post('lan', '/orders', { listingId: ids[0], paymentMethod: 'cod', ...address });
-    expect(o.body).toMatchObject({ amount: 17_500_000, shippingFee: 30_000, serviceFee: 50_000, total: 17_580_000 });
+    expect(o.body).toMatchObject({ amount: 17_500_000, shippingFee: 30_000, serviceFee: 0, total: 17_530_000 });
   });
 });
 
@@ -84,7 +84,7 @@ describe('Mã giảm giá và cách nhận hàng', () => {
 
   it('hẹn gặp trực tiếp không tính phí ship', async () => {
     const r = await post('lan', '/orders', { listingId: ids[32], paymentMethod: 'cod', deliveryMethod: 'meetup', ...address });
-    expect(r.body).toMatchObject({ shippingFee: 0, deliveryMethod: 'meetup', total: 1_150_000 + 12_000 });
+    expect(r.body).toMatchObject({ shippingFee: 0, deliveryMethod: 'meetup', total: 1_150_000 });
   });
 });
 

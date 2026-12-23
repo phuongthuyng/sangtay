@@ -1,4 +1,4 @@
-import { ORDER_STATUS_LABEL, PAYMENT_METHODS, formatDate, formatPrice, type BankTransferInfo, type Order } from '@sangtay/shared';
+import { orderStatusLabel, PAYMENT_METHODS, formatDate, formatPrice, type BankTransferInfo, type Order } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
@@ -123,10 +123,12 @@ function OrderDetail() {
 
       <View style={box}>
         {[
-          ['Trạng thái', ORDER_STATUS_LABEL[o.status]],
+          ['Trạng thái', orderStatusLabel(o)],
           ['Thanh toán', method],
           ['Người nhận', `${o.shippingName} · ${o.shippingPhone}`],
           ['Địa chỉ', o.shippingAddress],
+          ...(o.trackingCode ? [['Mã vận đơn', [o.carrier, o.trackingCode].filter(Boolean).join(' · ')]] : []),
+          ...(o.cancelReason ? [['Lý do huỷ', o.cancelReason]] : []),
           ...(o.paidAt ? [['Thanh toán lúc', formatDate(o.paidAt)]] : []),
           ...(o.paymentRef ? [['Mã giao dịch', o.paymentRef]] : []),
         ].map(([k, v]) => (

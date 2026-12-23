@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 import { useMyListings, useMyStats, type MyListing } from '@/lib/queries';
 import { radius, spacing, useColors } from '@/lib/theme';
 
-const TABS = [['active', 'Đang hiển thị'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn']] as const;
+const TABS = [['active', 'Đang hiển thị'], ['reserved', 'Đang giao dịch'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn']] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function ManageScreen() {
@@ -88,7 +88,7 @@ function ManageRow({ l, tab }: { l: MyListing; tab: Tab }) {
   const actions: { label: string; run: () => void; destructive?: boolean }[] = [
     ...(tab === 'active' ? [{ label: 'Ẩn tin', run: () => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'hidden' } }) }] : []),
     ...(tab === 'hidden' ? [{ label: 'Hiện lại tin', run: () => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'active' } }) }] : []),
-    ...(tab !== 'sold' ? [{ label: 'Đánh dấu đã bán', run: () => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'sold' } }) }] : []),
+    ...(tab !== 'sold' && tab !== 'reserved' ? [{ label: 'Đánh dấu đã bán', run: () => act.mutate({ path: '/status', method: 'PATCH', body: { status: 'sold' } }) }] : []),
     { label: 'Xoá tin', destructive: true, run: () => act.mutate({ path: '', method: 'DELETE' }) },
   ];
   const openMenu = () => {
@@ -121,7 +121,7 @@ function ManageRow({ l, tab }: { l: MyListing; tab: Tab }) {
         </View>
       </Pressable>
       <Row>
-        {tab !== 'sold' ? <Button title="Sửa tin" size="sm" variant="outline" onPress={() => router.push({ pathname: '/post', params: { edit: l.id } })} /> : null}
+        {tab !== 'sold' && tab !== 'reserved' ? <Button title="Sửa tin" size="sm" variant="outline" onPress={() => router.push({ pathname: '/post', params: { edit: l.id } })} /> : null}
         {tab === 'active' || tab === 'expired' ? (
           <Button title={tab === 'expired' ? 'Gia hạn tin' : 'Đẩy tin'} size="sm" variant="secondary" loading={act.isPending} onPress={() => act.mutate({ path: '/renew' })} />
         ) : null}

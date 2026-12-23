@@ -5,11 +5,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { districtCoords, removeDiacritics, serviceFee, SHIPPING_FEE, slugify } from '@sangtay/shared';
-import { sql } from 'drizzle-orm';
+import { districtCoords, ORDER_DEADLINE_HOURS, removeDiacritics, serviceFee, SHIPPING_FEE, slugify } from '@sangtay/shared';
+import { eq, sql } from 'drizzle-orm';
 import { env } from '../env';
 import { hashPassword } from '../lib/auth';
 import { fuzz } from '../lib/goong';
+import { hoursFromNow } from '../lib/orders';
 import { saveImage, storageDriver } from '../lib/storage';
 import { closeDb, db, dbDriver, runMigrations, schema } from '../db';
 import { CONVERSATIONS, DEMO_PASSWORD, EXTRA_REVIEWS, LISTINGS, ORDERS, USERS } from './data';
@@ -49,8 +50,9 @@ export async function seed({ quiet = false } = {}) {
       province: u.province, district: u.district, verified: u.verified ?? false, isShop: u.isShop ?? false,
       walletBalance: u.key === 'anh' ? 50_000_000 : 2_000_000,
       createdAt: hoursAgo(u.joinedDaysAgo * 24), lastActiveAt: minutesAgo(Math.floor(Math.random() * 300)),
-    }).returning({ id: schema.users.id });
+    }).returning({ id: schema.users.id, balance: schema.users.walletBalance });
     userIds[u.key] = row!.id;
+    await db.insert(schema.walletTransactions).values({ userId: row!.id, type: 'opening', amount: row!.balance, balanceAfter: row!.balance, note: 'Số dư ban đầu' });
   }
 
   const listingIds: string[] = [];
@@ -94,14 +96,23 @@ export async function seed({ quiet = false } = {}) {
   for (const [n, o] of ORDERS.entries()) {
     const l = LISTINGS[o.listing]!;
     const buyer = USERS.find((u) => u.key === o.buyer)!;
-    const fee = serviceFee(l.price);
+    const fee = serviceFee(l.price, o.method);
+    const open = o.status !== 'completed';
     const [order] = await db.insert(schema.orders).values({
       code: `ST${String(24_000_000 + n * 137)}`, listingId: listingIds[o.listing]!, buyerId: userIds[o.buyer]!,
       sellerId: userIds[l.seller]!, status: o.status, paymentMethod: o.method, amount: l.price, shippingFee: SHIPPING_FEE,
       serviceFee: fee, total: l.price + SHIPPING_FEE + fee, shippingName: buyer.name, shippingPhone: buyer.phone,
       shippingAddress: `${12 + n * 7} Nguyễn Thị Thập, ${buyer.district}, ${buyer.province}`, createdAt: hoursAgo(o.hoursAgo),
       paidAt: o.method === 'cod' ? null : hoursAgo(o.hoursAgo - 0.1), paymentRef: o.method === 'vnpay' ? `1456${7890 + n}` : null,
+      listingTitle: l.title, listingImage: await seedImageUrl(`listings/${listingPhotos(o.listing)[0]}`), deadlineAt: open ? hoursFromNow(ORDER_DEADLINE_HOURS.confirm) : null,
     }).returning({ id: schema.orders.id });
+    if (open) await db.update(schema.listings).set({ status: 'reserved' }).where(eq(schema.listings.id, listingIds[o.listing]!));
+    await db.insert(schema.orderEvents).values([
+      { orderId: order!.id, type: 'created' as const, actor: 'buyer' as const, createdAt: hoursAgo(o.hoursAgo) },
+      ...(o.method === 'cod' ? [] : [{ orderId: order!.id, type: 'paid' as const, actor: 'buyer' as const, createdAt: hoursAgo(o.hoursAgo - 0.1) }]),
+      ...(o.status === 'paid' ? [] : [{ orderId: order!.id, type: 'shipped' as const, actor: 'seller' as const, createdAt: hoursAgo(o.hoursAgo - 20) }]),
+      ...(o.status === 'completed' ? [{ orderId: order!.id, type: 'completed' as const, actor: 'buyer' as const, createdAt: hoursAgo(o.hoursAgo - 47) }] : []),
+    ]);
     if (o.review) {
       await db.insert(schema.reviews).values({
         orderId: order!.id, reviewerId: userIds[o.buyer]!, sellerId: userIds[l.seller]!, rating: o.review[0],
