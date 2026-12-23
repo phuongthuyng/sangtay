@@ -9,35 +9,36 @@
   <img src="docs/screenshots/web-home.jpg" width="820" alt="Trang chủ web" />
 </p>
 
-> 🇬🇧 **English summary** — *Sang Tay* (“changing hands”) is a full-stack second-hand marketplace built for the Vietnamese market.
+> **English summary** — *Sang Tay* (“changing hands”) is a full-stack second-hand marketplace built for the Vietnamese market.
 > It is a TypeScript monorepo with a **React 19 + Vite + Tailwind v4** web app, a **React Native (Expo SDK 58, expo-router)** mobile app,
 > and an **Express 5 + Drizzle ORM + PostgreSQL** API with JWT auth, image upload/processing, **Socket.IO** real-time chat,
 > an escrow-style checkout with **VNPay (sandbox)**, **VietQR** bank transfer with automatic reconciliation via bank webhook, and COD,
-> plus Google sign-in, Expo push notifications, transactional email (Resend), Cloudinary image storage, Goong Maps “near me” search and Sentry.
+> price offers in chat, vouchers, seller follows and in-app notifications, plus Google sign-in, Expo push notifications, transactional email (Resend), Cloudinary image storage, Goong Maps “near me” search and Sentry.
 > Deployed with Neon (Postgres) + Render (API) + Vercel (web) + EAS Build (Android APK). Types, validation schemas (zod) and design tokens are shared
-> across all three apps. The UI was designed in Figma first (design system with light/dark variables) and implemented 1:1.
+> across all three apps. The UI was designed in Figma first (design system with light/dark variables) and then implemented.
 > Zero-config local setup: the API falls back to **PGlite** (embedded WASM Postgres) when no `DATABASE_URL` is provided, and ships with realistic Vietnamese seed data.
 
 ---
 
-## ✨ Tính năng
+## Tính năng
 
 **Người mua**
-- Tìm kiếm không dấu (“iphone 14”, “xe may”), lọc theo danh mục, khu vực, khoảng giá, tình trạng, giao hàng; sắp xếp theo giá / mới nhất / **gần tôi nhất**
+- Tìm kiếm không dấu (“iphone 14”, “xe may”), lọc theo danh mục, khu vực, khoảng giá, tình trạng, thương hiệu, người bán xác thực, giao hàng; gợi ý khi gõ; sắp xếp theo giá / mới nhất / **gần tôi nhất**
 - **Tin gần bạn**: bật định vị → tin trong bán kính 2–30 km, hiển thị khoảng cách; bản đồ khu vực (Goong Maps) ở trang chi tiết
 - Trang chi tiết: gallery, thông số theo danh mục, thông tin người bán (đánh giá, đã bán, hoạt động gần nhất), tin tương tự
-- Lưu tin yêu thích, chat với người bán (câu hỏi nhanh, đang nhập…, đã xem — realtime)
-- **Mua ngay – thanh toán đảm bảo**: trả qua **VNPay** (thẻ ATM/Visa/QR) hoặc **chuyển khoản VietQR** (đơn tự xác nhận khi ngân hàng báo có qua webhook SePay/Casso) hoặc COD; Sang Tay giữ tiền đến khi người mua bấm “Đã nhận hàng”; đơn chưa trả tự huỷ sau 30 phút; đánh giá người bán sau khi hoàn tất
+- Lưu tin yêu thích, chat với người bán (câu hỏi nhanh, đang nhập…, đã xem — realtime), **trả giá ngay trong chat**, gửi ảnh và vị trí
+- **Mua ngay – thanh toán đảm bảo**: trả qua **VNPay** (thẻ ATM/Visa/QR) hoặc **chuyển khoản VietQR** (đơn tự xác nhận khi ngân hàng báo có qua webhook SePay/Casso) hoặc COD; Sang Tay giữ tiền đến khi người mua bấm “Đã nhận hàng”; mã giảm giá, giao tận nơi hoặc hẹn gặp trực tiếp; đơn chưa trả tự huỷ sau 30 phút; đánh giá người bán sau khi hoàn tất
 - Đăng nhập bằng **Google**, quên mật khẩu qua **email** (Resend), nhận **push notification** khi có tin nhắn / đơn hàng mới (Expo Notifications)
+- Theo dõi người bán, nhận thông báo khi có tin mới hoặc tin đã lưu giảm giá, báo cáo tin vi phạm
 
 **Người bán**
-- Đăng / sửa tin với nhiều ảnh (nén & resize bằng sharp, lưu trên **Cloudinary**), thông số gợi ý theo danh mục, chọn địa điểm bằng GPS hoặc gợi ý địa chỉ Goong, checklist “bán nhanh hơn”
-- Quản lý tin: đang hiển thị / hết hạn / đã bán / đã ẩn, lượt xem – lượt lưu – lượt chat, đẩy tin, gia hạn 60 ngày
+- Đăng / sửa tin với nhiều ảnh (nén & resize bằng sharp, lưu trên **Cloudinary**), thông số gợi ý theo danh mục, chọn địa điểm bằng GPS hoặc gợi ý địa chỉ Goong, gợi ý giá từ các tin tương tự, tự lưu nháp và xem trước
+- Quản lý tin: đang hiển thị / hết hạn / đã bán / đã ẩn, lượt xem – lượt lưu – lượt chat, đẩy tin, gia hạn 60 ngày; đánh dấu tài khoản cửa hàng
 - Quản lý đơn bán: xác nhận gửi hàng, nhận tiền vào ví khi đơn hoàn tất
 
 **Khác**: giao diện sáng/tối, responsive mobile → desktop, toàn bộ tiếng Việt, định dạng tiền `18.500.000 đ`, thời gian “2 giờ trước”.
 
-## 🧱 Kiến trúc
+## Kiến trúc
 
 ```
 sangtay/
@@ -78,7 +79,7 @@ flowchart LR
 - **Chạy không cần cài DB hay tài khoản dịch vụ nào**: không có `DATABASE_URL` → PGlite (Postgres WASM); thiếu key Cloudinary / Resend / VNPay / Goong… thì tự chuyển sang chế độ dự phòng (lưu đĩa, in email ra log, nút mô phỏng thanh toán, toạ độ quận/huyện). `/api/meta` báo tích hợp nào đang bật để web/app ẩn hiện tuỳ chọn tương ứng.
 - **Design tokens từ Figma** (màu light/dark, spacing, radius) dùng chung: CSS variables cho web, object JS cho React Native.
 
-## 🚀 Chạy dự án
+## Chạy dự án
 
 Yêu cầu: **Node.js ≥ 22** và **pnpm 10** (`corepack enable`).
 
@@ -94,7 +95,7 @@ Mobile app (mở thêm 1 terminal, cài **Expo Go** trên điện thoại, cùng
 pnpm dev:mobile   # quét QR code bằng Expo Go
 ```
 
-🔑 **Tài khoản demo:** `0909000001` / `sangtay123` (có sẵn ví 50 triệu, tin đăng, tin nhắn, đơn hàng). Mọi tài khoản mẫu khác dùng chung mật khẩu này.
+**Tài khoản demo:** `0909000001` / `sangtay123` (có sẵn ví 50 triệu, tin đăng, tin nhắn, đơn hàng). Mọi tài khoản mẫu khác dùng chung mật khẩu này.
 
 ### Dùng PostgreSQL thật
 
@@ -115,11 +116,11 @@ Hoặc chạy cả API trong Docker: `docker compose up --build` rồi `docker c
 | `pnpm build` | Build API (tsup) và web (Vite) |
 | `pnpm --filter @sangtay/api db:generate` | Sinh migration sau khi sửa `schema.ts` |
 
-## ☁️ Triển khai
+## Triển khai
 
 Neon (Postgres) · Cloudinary (ảnh) · Render (API + WebSocket, [`render.yaml`](render.yaml)) · Vercel (web, [`apps/web/vercel.json`](apps/web/vercel.json)) · EAS Build (APK, [`apps/mobile/eas.json`](apps/mobile/eas.json)) — từng bước và các key cần lấy (VNPay sandbox, VietQR/SePay, Resend, Sentry, Google OAuth, Goong) xem **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
-## 📡 API chính
+## API chính
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
@@ -129,16 +130,20 @@ Neon (Postgres) · Cloudinary (ảnh) · Render (API + WebSocket, [`render.yaml`
 | GET | `/api/listings/home` | Dữ liệu trang chủ (tin ưu tiên, tin mới, tin gần bạn khi có `lat,lng`, số tin theo danh mục) |
 | GET/POST/PUT/DELETE | `/api/listings/:id` | Chi tiết, đăng, sửa, xoá tin · `PATCH /:id/status` · `POST /:id/renew` · `POST/DELETE /:id/favorite` |
 | GET | `/api/me/listings` · `/api/me/listings/stats` · `/api/me/favorites` | Quản lý tin của tôi |
-| GET/POST | `/api/conversations` · `/:id/messages` · `/:id/read` | Chat |
+| GET/POST | `/api/conversations` · `/:id/messages` · `/:id/images` · `/:id/offers` · `/:id/offers/:messageId/respond` · `/:id/read` | Chat, trả giá |
+| GET | `/api/listings/facets` · `/suggest` · `/price-suggestion` | Số tin theo bộ lọc, gợi ý từ khoá, gợi ý giá |
+| GET/POST | `/api/notifications` · `/unread-count` · `/read` · `/:id/read` | Thông báo trong ứng dụng |
+| POST/DELETE | `/api/users/:id/follow` | Theo dõi người bán |
+| GET | `/api/me/vouchers` · `/api/me/reviews` · `/api/me/following/listings` | Mã giảm giá, đánh giá, tin từ người bán đang theo dõi |
 | POST | `/api/orders` · `/:id/vnpay` · `/:id/ship` · `/:id/complete` · `/:id/cancel` · `/:id/review` | Đơn hàng, tạo link VNPay |
 | GET | `/api/orders/:id/bank-transfer` | Thông tin chuyển khoản + ảnh VietQR |
 | GET/POST | `/api/payments/vnpay/ipn` · `/vnpay/return/web` · `/vnpay/return/app/:to` · `/bank-webhook` | Callback VNPay, webhook ngân hàng (SePay/Casso) |
 | GET | `/api/geo/autocomplete` · `/place/:id` · `/reverse` | Proxy Goong Maps (gợi ý địa chỉ, toạ độ) |
 | POST | `/api/uploads` | Upload tối đa 12 ảnh (multipart `files`) |
 
-Sự kiện Socket.IO: `message:new`, `conversation:read`, `typing`, `order:new`, `order:updated`.
+Sự kiện Socket.IO: `message:new`, `conversation:read`, `typing`, `order:new`, `order:updated`, `offer:updated`, `notification:new`.
 
-## 📸 Ảnh màn hình
+## Ảnh màn hình
 
 | Tìm kiếm | Chi tiết tin |
 |---|---|
@@ -153,15 +158,15 @@ Sự kiện Socket.IO: `message:new`, `conversation:read`, `typing`, `order:new`
 ![](docs/screenshots/mobile-1.jpg)
 ![](docs/screenshots/mobile-2.jpg)
 
-## 🗺️ Hướng phát triển
+## Hướng phát triển
 
 - Thêm MoMo / ZaloPay; payout tự động cho người bán
 - Đăng nhập OTP qua SMS (eSMS) và Zalo
 - Tìm kiếm full-text (Postgres `unaccent` + `pg_trgm` hoặc Meilisearch), PostGIS cho truy vấn vị trí lớn
 - Kiểm duyệt ảnh / tin đăng tự động
 
-## 📝 Ghi chú
+## Ghi chú
 
-- Ảnh sản phẩm mẫu là **ảnh thật có giấy phép mở** từ Wikimedia Commons (CC BY / CC BY-SA / CC0) và Unsplash, ghi nguồn đầy đủ trong [`apps/api/seed-assets/CREDITS.md`](apps/api/seed-assets/CREDITS.md); vài tin chưa tìm được ảnh phù hợp dùng ảnh minh hoạ tự sinh (`generate-images.ts`).
+- Ảnh sản phẩm mẫu là **ảnh thật có giấy phép mở** từ Wikimedia Commons (CC BY / CC BY-SA / CC0) và Unsplash, ghi nguồn đầy đủ trong [`apps/api/seed-assets/CREDITS.md`](apps/api/seed-assets/CREDITS.md).
 - Thiết kế UI/UX được làm trên Figma trước (design system, light/dark, web + mobile) rồi hiện thực hoá.
 - Đây là dự án cá nhân phục vụ học tập / portfolio, không phải sản phẩm thương mại.
