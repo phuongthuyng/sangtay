@@ -1,4 +1,4 @@
-import { formatPrice } from '@sangtay/shared';
+import { formatMoney } from '@sangtay/shared';
 import { Bell, ChevronRight, Heart, List, LogOut, Package, Pencil, Settings, Star, Truck, User, Wallet } from 'lucide-react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth';
@@ -50,6 +50,7 @@ export default function AccountLayout() {
     { to: '/quan-ly-tin', label: 'Quản lý tin đăng', icon: List, count: stats?.active },
     { to: '/don-hang', label: 'Đơn mua', icon: Package, count: buying },
     { to: '/don-hang?loai=ban', label: 'Đơn bán', icon: Truck, count: selling },
+    { to: '/vi', label: 'Ví Sang Tay', icon: Wallet, note: formatMoney(user.walletBalance) },
     { to: '/tin-da-luu', label: 'Tin đã lưu', icon: Heart },
     { to: '/thong-bao', label: 'Thông báo', icon: Bell, count: unread },
     { to: '/danh-gia', label: 'Đánh giá của tôi', icon: Star },
@@ -72,12 +73,12 @@ export default function AccountLayout() {
                 <Link key={i.to} to={i.to} aria-current={active ? 'page' : undefined} className={cn(row, active ? 'bg-brand-subtle font-semibold text-fg-brand' : 'hover:bg-subtle')}>
                   <i.icon className={cn('size-5', !active && 'text-fg-2')} />
                   <span className="flex-1">{i.label}</span>
+                  {i.note && <span className="whitespace-nowrap text-label-s">{i.note}</span>}
                   {Boolean(i.count) && <span className={cn('min-w-6 rounded-xs px-1.5 py-0.5 text-center text-label-s', active ? 'bg-brand text-white' : 'bg-subtle')}>{i.count}</span>}
                   <ChevronRight className="size-4 text-fg-3 lg:hidden" />
                 </Link>
               );
             })}
-            <p className={cn(row, 'rounded-none! border-t border-line')}><Wallet className="size-5 text-fg-2" /><span className="flex-1 whitespace-nowrap">Ví Sang Tay</span><b className="whitespace-nowrap">{formatPrice(user.walletBalance).replace('Cho tặng', '0 đ')}</b></p>
             <button type="button" onClick={logout} className={cn(row, 'text-danger-fg hover:bg-danger-subtle')}><LogOut className="size-5" /> Đăng xuất</button>
           </nav>
         </Card>

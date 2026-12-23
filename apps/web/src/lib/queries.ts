@@ -1,5 +1,5 @@
 import type {
-  AppNotification, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, Category, SearchFacets, Voucher,
+  AppNotification, Conversation, ListingCard, ListingDetail, Message, MyListingStats, Order, Paginated, MyReviews, PriceSuggestion, PublicUser, Review, Category, SearchFacets, Voucher, Wallet,
 } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
@@ -108,6 +108,10 @@ export function useVouchers() {
 export function useMyReviews() {
   const { token } = useAuth();
   return useQuery({ queryKey: ['my-reviews'], queryFn: () => api<MyReviews>('/me/reviews'), enabled: Boolean(token) });
+}
+export function useWallet() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet'), enabled: Boolean(token) });
 }
 export function useFollowingListings() {
   const { token } = useAuth();

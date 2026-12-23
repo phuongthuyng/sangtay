@@ -20,6 +20,7 @@ const MyListings = lazy(() => import('@/pages/MyListings'));
 const Checkout = lazy(() => import('@/pages/Checkout'));
 const OrderSuccess = lazy(() => import('@/pages/OrderSuccess'));
 const Orders = lazy(() => import('@/pages/Orders'));
+const WalletPage = lazy(() => import('@/pages/Wallet'));
 const Saved = lazy(() => import('@/pages/Saved'));
 const SellerProfile = lazy(() => import('@/pages/SellerProfile'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
@@ -75,6 +76,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/quan-ly-tin', element: <MyListings /> },
           { path: '/don-hang', element: <Orders /> },
+          { path: '/vi', element: <WalletPage /> },
           { path: '/tin-da-luu', element: <Saved /> },
           { path: '/danh-gia', element: <MyReviews /> },
           { path: '/thong-bao', element: <Notifications /> },

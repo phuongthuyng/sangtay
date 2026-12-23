@@ -1,8 +1,9 @@
-import { ORDER_STATUS_LABEL, PAYMENT_METHODS, formatDate, formatPrice, type BankTransferInfo, type Order } from '@sangtay/shared';
+import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, type BankTransferInfo, type Order } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Copy, CreditCard, Loader2, QrCode, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams, useParams } from 'react-router';
+import { DisputeCard, Timeline } from '@/components/OrderInfo';
 import { Breadcrumb } from '@/components/nav';
 import { Button, Card, Spinner } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -112,18 +113,22 @@ export default function OrderDetail() {
       )}
 
       <OrderCard o={o} />
+      {o.dispute && <DisputeCard o={o} />}
+      <Timeline o={o} />
       <Card className="space-y-2.5 p-5 text-sm">
         <h2 className="text-h4">Chi tiết thanh toán</h2>
-        {([['Giá sản phẩm', formatPrice(o.amount)], ['Phí vận chuyển', o.shippingFee ? formatPrice(o.shippingFee) : 'Miễn phí'], ['Phí bảo vệ người mua', formatPrice(o.serviceFee)],
+        {([['Giá sản phẩm', formatPrice(o.amount)], ['Phí vận chuyển', o.shippingFee ? formatPrice(o.shippingFee) : 'Miễn phí'], ...(o.serviceFee ? [['Phí bảo vệ người mua', formatPrice(o.serviceFee)]] : []),
           ...(o.discount ? [[`Giảm giá (${o.voucherCode})`, `−${formatPrice(o.discount)}`]] : [])]).map(([k, v]) => <p key={k} className="flex justify-between"><span className="text-fg-2">{k}</span>{v}</p>)}
         <p className="flex justify-between border-t border-line pt-2.5 text-label-l"><span>Tổng</span><span className="text-price">{formatPrice(o.total)}</span></p>
       </Card>
       <Card className="grid gap-x-8 gap-y-2 p-5 text-body-s sm:grid-cols-2">
-        <p><span className="text-fg-3">Trạng thái:</span> {ORDER_STATUS_LABEL[o.status]}</p>
+        <p><span className="text-fg-3">Trạng thái:</span> {orderStatusLabel(o)}</p>
         <p><span className="text-fg-3">Thanh toán:</span> {method?.label ?? 'Ví Sang Tay'}</p>
         <p><span className="text-fg-3">Người nhận:</span> {o.shippingName} · {o.shippingPhone}</p>
         <p><span className="text-fg-3">{o.deliveryMethod === 'meetup' ? 'Nhận hàng' : 'Địa chỉ'}:</span> {o.shippingAddress}</p>
         {o.note && <p><span className="text-fg-3">Ghi chú:</span> {o.note}</p>}
+        {(o.carrier || o.trackingCode) && <p><span className="text-fg-3">Vận chuyển:</span> {[o.carrier, o.trackingCode].filter(Boolean).join(' · ')}</p>}
+        {o.cancelReason && <p><span className="text-fg-3">Lý do huỷ:</span> {o.cancelReason}</p>}
         {o.paidAt && <p><span className="text-fg-3">Thanh toán lúc:</span> {formatDate(o.paidAt)}</p>}
         {o.paymentRef && <p><span className="text-fg-3">Mã giao dịch:</span> {o.paymentRef}</p>}
       </Card>

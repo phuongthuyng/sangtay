@@ -1,10 +1,12 @@
-import { ORDER_STATUS_LABEL, PAYMENT_METHODS, formatDate, formatPrice, type Conversation, type Order } from '@sangtay/shared';
+import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, type Conversation, type Order } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { MessageCircle, Package, Star } from 'lucide-react';
+import { AlertTriangle, MessageCircle, Package, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Media } from '@/components/Media';
 import { PageTitle } from '@/components/nav';
+import { CancelDialog, DisputeDialog, DisputeReplyDialog, ShipDialog } from '@/components/OrderDialogs';
+import { NextStep } from '@/components/OrderInfo';
 import { OrderSteps } from '@/components/OrderSteps';
 import { listingHref } from '@/components/ProductCard';
 import { toast, toastError } from '@/components/Toaster';
@@ -42,7 +44,10 @@ function ReviewDialog({ o, onClose }: { o: Order; onClose: () => void }) {
 export function OrderCard({ o }: { o: Order }) {
   const qc = useQueryClient();
   const nav = useNavigate();
-  const [reviewing, setReviewing] = useState(false);
+  const [dialog, setDialog] = useState<'review' | 'ship' | 'cancel' | 'dispute' | 'reply' | null>(null);
+  const close = () => setDialog(null);
+  const cod = o.paymentMethod === 'cod';
+  const meetup = o.deliveryMethod === 'meetup';
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) => api(`/orders/${o.id}/${path}`, { method: 'POST', body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orders'] }); void qc.invalidateQueries({ queryKey: ['me'] }); },
@@ -57,7 +62,7 @@ export function OrderCard({ o }: { o: Order }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle/50 px-5 py-3 text-body-s">
         <span className="flex items-center gap-2"><Avatar name={o.counterpart.name} src={o.counterpart.avatarUrl} size="xs" />{o.role === 'buyer' ? 'Người bán' : 'Người mua'}: <b>{o.counterpart.name}</b></span>
         <Link to={`/don-hang/${o.id}`} className="text-fg-3 hover:underline">Mã đơn <b className="text-fg">{o.code}</b> · {formatDate(o.createdAt)}</Link>
-        <Badge tone={TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+        <Badge tone={TONE[o.status]}>{orderStatusLabel(o)}</Badge>
       </div>
       <div className="flex gap-4 p-5">
         <Link to={listingHref(o.listing)}><Media src={o.listing.image} category="dien-thoai" alt="" className="size-20 rounded-md" /></Link>
@@ -68,22 +73,31 @@ export function OrderCard({ o }: { o: Order }) {
         </div>
       </div>
       {o.status !== 'cancelled' && <div className="px-5 pb-5"><OrderSteps order={o} /></div>}
+      <NextStep o={o} />
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
         {o.role === 'buyer' && o.status === 'pending_payment' && <Link to={`/don-hang/${o.id}`}><Button size="sm">Thanh toán</Button></Link>}
-        {o.role === 'seller' && o.status === 'paid' && <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: 'ship' })}>Xác nhận đã gửi hàng</Button>}
-        {o.role === 'buyer' && (o.status === 'paid' || o.status === 'shipping') && <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: 'complete' })}>Đã nhận hàng</Button>}
-        {(o.status === 'pending_payment' || o.status === 'paid') && <Button size="sm" variant="outline" onClick={() => confirm('Huỷ đơn hàng này?') && act.mutate({ path: 'cancel' })}>Huỷ đơn</Button>}
-        {o.role === 'buyer' && o.status === 'completed' && !o.reviewed && <Button size="sm" icon={<Star className="size-4" />} onClick={() => setReviewing(true)}>Đánh giá</Button>}
+        {o.role === 'seller' && o.status === 'paid' && <Button size="sm" loading={act.isPending} onClick={() => (meetup ? act.mutate({ path: 'ship' }) : setDialog('ship'))}>{meetup ? 'Đã giao cho người mua' : 'Xác nhận đã gửi hàng'}</Button>}
+        {o.role === 'buyer' && (o.status === 'shipping' || (o.status === 'paid' && meetup)) && <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: 'complete' })}>Đã nhận hàng</Button>}
+        {(o.status === 'pending_payment' || o.status === 'paid') && <Button size="sm" variant="outline" onClick={() => setDialog('cancel')}>Huỷ đơn</Button>}
+        {o.role === 'seller' && o.status === 'shipping' && cod && <Button size="sm" variant="outline" onClick={() => setDialog('cancel')}>Giao không thành công</Button>}
+        {o.role === 'buyer' && o.status === 'shipping' && !cod && <Button size="sm" variant="outline" icon={<AlertTriangle className="size-4" />} onClick={() => setDialog('dispute')}>Báo vấn đề</Button>}
+        {o.role === 'buyer' && o.status === 'disputed' && <Button size="sm" variant="outline" loading={act.isPending} onClick={() => act.mutate({ path: 'dispute/withdraw' })}>Rút khiếu nại, đã nhận đúng hàng</Button>}
+        {o.role === 'seller' && o.status === 'disputed' && o.dispute?.status === 'open' && <Button size="sm" onClick={() => setDialog('reply')}>Trả lời khiếu nại</Button>}
+        {o.role === 'buyer' && o.status === 'completed' && !o.reviewed && <Button size="sm" icon={<Star className="size-4" />} onClick={() => setDialog('review')}>Đánh giá</Button>}
         {o.role === 'buyer' && <Button size="sm" variant="outline" loading={chat.isPending} icon={<MessageCircle className="size-4" />} onClick={() => chat.mutate()}>Nhắn người bán</Button>}
       </div>
       {act.error && <p className="px-5 pb-3 text-caption text-danger-fg">{(act.error as Error).message}</p>}
-      {reviewing && <ReviewDialog o={o} onClose={() => setReviewing(false)} />}
+      {dialog === 'review' && <ReviewDialog o={o} onClose={close} />}
+      {dialog === 'ship' && <ShipDialog o={o} onClose={close} />}
+      {dialog === 'cancel' && <CancelDialog o={o} onClose={close} />}
+      {dialog === 'dispute' && <DisputeDialog o={o} onClose={close} />}
+      {dialog === 'reply' && <DisputeReplyDialog o={o} onClose={close} />}
     </Card>
   );
 }
 
 const FILTERS = [
-  ['all', 'Tất cả', null], ['pay', 'Chờ thanh toán', 'pending_payment'], ['ship', 'Chờ giao', 'paid'], ['way', 'Đang giao', 'shipping'], ['done', 'Hoàn tất', 'completed'], ['cancel', 'Đã huỷ', 'cancelled'],
+  ['all', 'Tất cả', null], ['pay', 'Chờ thanh toán', 'pending_payment'], ['ship', 'Chờ giao', 'paid'], ['way', 'Đang giao', 'shipping'], ['dispute', 'Khiếu nại', 'disputed'], ['done', 'Hoàn tất', 'completed'], ['cancel', 'Đã huỷ', 'cancelled'],
 ] as const;
 
 export default function Orders() {

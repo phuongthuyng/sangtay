@@ -34,7 +34,11 @@ export function useRealtime(token: string | null) {
       void qc.invalidateQueries({ queryKey: ['unread'] });
     };
     const onOrder = () => void qc.invalidateQueries({ queryKey: ['orders'] });
-    const onNotification = () => void qc.invalidateQueries({ queryKey: ['notifications'] });
+    const onNotification = () => {
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+      void qc.invalidateQueries({ queryKey: ['wallet'] });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    };
     const onOffer = (p: { conversationId: string }) => {
       void qc.invalidateQueries({ queryKey: ['messages', p.conversationId] });
       void qc.invalidateQueries({ queryKey: ['conversations'] });
