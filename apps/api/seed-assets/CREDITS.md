@@ -76,3 +76,14 @@
 | `50-1.jpg` | AirPods Pro chính hãng, fullbox | insung yoon | Unsplash License | [Unsplash](https://unsplash.com/photos/white-apple-earpods-in-white-case-r8rYXthJOZw) |
 | `51-1.jpg` | Honda Future 125 đen, máy zin | Phuoc PhamTran | Unsplash License | [Unsplash](https://unsplash.com/photos/a-motorcycle-parked-on-the-side-of-a-street-7d284s9w4AY) |
 | `52-1.jpg` | Quạt đứng inox công nghiệp | Emmanuel gido | Unsplash License | [Unsplash](https://unsplash.com/photos/silver-stand-fan-on-brown-wooden-table-U7YOw2jnkA4) |
+
+## Banner trang chủ
+
+Ảnh trong `apps/web/src/assets/banners/`, cắt theo khung và nén WebP.
+
+| File | Tác giả | Giấy phép | Nguồn |
+|---|---|---|---|
+| `living-room.webp` | Clay Banks | Unsplash License | [Unsplash](https://unsplash.com/photos/E0pZm6b2z7A) |
+| `motorbikes.webp` | Elliot Andrews | Unsplash License | [Unsplash](https://unsplash.com/photos/6keOhd7idJo) |
+| `tech.webp` | Anna Spoljar | Unsplash License | [Unsplash](https://unsplash.com/photos/Cmqv_ebC_0k) |
+| `clothes.webp` | Ellie Cooper | Unsplash License | [Unsplash](https://unsplash.com/photos/JP30ztPaN68) |

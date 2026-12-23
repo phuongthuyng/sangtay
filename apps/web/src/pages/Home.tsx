@@ -1,8 +1,9 @@
 import { CATEGORIES, PROVINCE_NAMES } from '@sangtay/shared';
-import { ArrowRight, ChevronDown, Gift, LocateFixed, MapPin, ShieldCheck, Zap } from 'lucide-react';
+import { ChevronDown, Gift, LocateFixed, MapPin } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Budgets, CategoryTiles, Deals, Featured, Hero, HowItWorks, MoreLink, Sellers } from '@/components/HomeSections';
+import { useNavigate } from 'react-router';
+import { BannerCarousel } from '@/components/BannerCarousel';
+import { Budgets, CategoryTiles, Deals, Featured, HowItWorks, MoreLink, Sellers } from '@/components/HomeSections';
 import { ProductGrid, ProductGridSkeleton, ProductRow } from '@/components/ProductCard';
 import { Button, Chip, EmptyState, SectionHeader } from '@/components/ui';
 import { WantedCard } from '@/components/WantedCard';
@@ -38,23 +39,8 @@ export default function Home() {
 
   return (
     <div className="container-page space-y-10 py-6">
-      <section className="grid gap-4 lg:grid-cols-[1fr_384px]">
-        <Hero photos={home.data?.priority ?? []} />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <Link to="/quan-ly-tin" className="group rounded-xl bg-[#141925] p-6 text-white">
-            <span className="mb-3 flex size-10 items-center justify-center rounded-md bg-white/15 text-accent"><Zap className="size-5" /></span>
-            <p className="text-h3">Tin của bạn bị trôi?</p>
-            <p className="mt-1.5 text-body-s text-white/70">Đẩy tin để lên đầu danh mục và trang chủ.</p>
-            <span className="mt-2.5 inline-flex items-center gap-1 text-label-m text-accent">Tìm hiểu Đẩy tin <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
-          </Link>
-          <Link to="/an-toan" className="group rounded-xl bg-success-subtle p-6">
-            <span className="mb-3 flex size-10 items-center justify-center rounded-md bg-surface text-success-fg"><ShieldCheck className="size-5" /></span>
-            <p className="text-h3">Mua bán an toàn</p>
-            <p className="mt-1.5 text-body-s text-fg-2">Không chuyển cọc trước khi xem hàng. Gặp mặt nơi công cộng.</p>
-            <span className="mt-2.5 inline-flex items-center gap-1 text-label-m text-success-fg">Xem mẹo an toàn <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
-          </Link>
-        </div>
-      </section>
+      <h1 className="sr-only">Sang Tay, chợ đồ cũ của người Việt</h1>
+      <BannerCarousel />
 
       <section>
         <SectionHeader title="Khám phá danh mục" action={<MoreLink to="/tim-kiem" />} />

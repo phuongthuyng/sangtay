@@ -4,7 +4,7 @@ import { forwardRef, useEffect } from 'react';
 import { img } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dark' | 'white' | 'glass';
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dark' | 'white';
 type Size = 'lg' | 'md' | 'sm';
 
 const variants: Record<Variant, string> = {
@@ -15,7 +15,6 @@ const variants: Record<Variant, string> = {
   danger: 'bg-danger text-white hover:brightness-95',
   dark: 'bg-inverse text-[var(--bg-surface)] hover:opacity-90',
   white: 'bg-white text-[#141925] hover:bg-white/90 shadow-sm',
-  glass: 'bg-white/15 text-white hover:bg-white/25',
 };
 const sizes: Record<Size, string> = {
   lg: 'h-12 px-5 text-label-l rounded-md gap-2',

@@ -1,5 +1,5 @@
-import { formatPrice, formatPriceShort, type HomeData, type HomeSeller, type ListingCard } from '@sangtay/shared';
-import { BadgeCheck, Camera, ChevronRight, Gift, LayoutGrid, MapPin, MessageCircle, PackageCheck, Plus, Sparkles, Star, Truck } from 'lucide-react';
+import { formatPrice, type HomeData, type HomeSeller, type ListingCard } from '@sangtay/shared';
+import { BadgeCheck, Camera, ChevronRight, LayoutGrid, MapPin, MessageCircle, PackageCheck, Plus, Star, Truck } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cn } from '@/lib/cn';
@@ -12,48 +12,16 @@ export const MoreLink = ({ to, className }: { to: string; className?: string }) 
   <Link to={to} className={cn('flex shrink-0 items-center gap-1 text-label-m text-fg-brand', className)}>Xem tất cả <ChevronRight className="size-4" /></Link>
 );
 
-const POLAROIDS = ['left-0 top-0 -rotate-[8deg]', 'right-0 top-[72px] rotate-[6deg] z-10', 'left-[14px] top-[176px] -rotate-[3deg] z-20'];
-
-/** Ảnh thật của các tin ưu tiên xếp như chồng ảnh, bấm vào mở tin */
-export function Hero({ photos }: { photos: ListingCard[] }) {
-  const nav = useNavigate();
-  return (
-    <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-[#ff7a38] to-[#e8430a] p-7 text-white sm:p-10 xl:pr-[300px]">
-      <div className="absolute -top-20 right-[-90px] size-[320px] rounded-full bg-white/10" />
-      <div className="absolute -bottom-28 right-24 size-[260px] rounded-full bg-[#ffb648]/25" />
-      <div className="relative space-y-5">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-label-s"><Sparkles className="size-3.5" /> Đồ cũ còn tốt, sang tay người cần</span>
-        <h1 className="text-[28px] font-extrabold leading-[1.2] tracking-tight sm:text-[36px] xl:text-[40px]">Đồ cũ còn tốt,<br />bán nhanh – mua rẻ –<br className="hidden xl:block" /> gần bạn</h1>
-        <p className="max-w-[460px] text-body-l text-white/90">Đăng tin miễn phí trong 60 giây. Chat trực tiếp với người bán, hẹn xem hàng ngay tại khu vực của bạn.</p>
-        <div className="flex flex-wrap gap-3">
-          <Button size="lg" variant="white" icon={<Plus className="size-5" />} onClick={() => nav('/dang-tin')}>Đăng tin miễn phí</Button>
-          <Button size="lg" variant="glass" icon={<MapPin className="size-5" />} onClick={() => nav('/tim-kiem?sort=nearest')}>Khám phá tin gần bạn</Button>
-        </div>
-      </div>
-      <div className="absolute right-8 top-1/2 hidden h-[352px] w-[256px] -translate-y-1/2 xl:block">
-        {photos.slice(0, 3).map((l, i) => (
-          <Link key={l.id} to={listingHref(l)} aria-label={l.title} className={cn('absolute w-[134px] rounded-md bg-white p-2 pb-2.5 shadow-lg transition duration-300 hover:z-30 hover:rotate-0 hover:scale-105', POLAROIDS[i])}>
-            <Media src={l.image} category={l.category} alt="" className="aspect-square w-full rounded-xs" />
-            <span className="mt-2 block text-center text-price-s text-[#d92d20]">{formatPriceShort(l.price)}</span>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function CategoryTiles({ categories }: { categories: HomeData['categories'] }) {
-  const tiles = [...categories.map((c) => ({ ...c, to: `/tim-kiem?category=${c.slug}` })), { slug: 'all', name: 'Tất cả', icon: '', tint: ['#fff4ed', '#ffd6bd'] as [string, string], count: 0, to: '/tim-kiem' }];
+  const tiles = [...categories.map((c) => ({ ...c, to: `/tim-kiem?category=${c.slug}` })), { slug: 'all', name: 'Tất cả', icon: '', tint: ['#fff4ed', '#ffd6bd'] as [string, string], to: '/tim-kiem' }];
   return (
-    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-7">
+    <div className="grid grid-cols-4 gap-y-1 rounded-lg border border-line bg-surface p-2 sm:grid-cols-5 sm:p-3 lg:grid-cols-7">
       {tiles.map((c) => (
-        <Link key={c.slug} to={c.to} style={{ '--tint-a': c.tint[0], '--tint-b': c.tint[1] } as CSSProperties}
-          className="cat-tint group relative flex h-[104px] flex-col justify-between overflow-hidden rounded-lg p-3 transition last:col-span-2 hover:-translate-y-1 hover:shadow-md sm:h-[116px] sm:last:col-span-1">
-          <span className="relative z-10 text-label-s leading-snug text-fg sm:text-label-m">{c.name}</span>
-          {c.count > 0 && <span className="relative z-10 text-caption text-fg-2">{c.count} tin</span>}
-          <span className="absolute -bottom-2 -right-2 transition duration-300 group-hover:-rotate-6 group-hover:scale-110">
-            {c.icon ? <CategoryIcon name={c.icon} className="size-16 opacity-80" strokeWidth={1.25} /> : <LayoutGrid className="size-16 opacity-80" strokeWidth={1.25} />}
+        <Link key={c.slug} to={c.to} className="flex flex-col items-center gap-2 rounded-md px-1 py-3 text-center transition-colors hover:bg-page">
+          <span className="cat-tint flex size-14 items-center justify-center rounded-lg sm:size-16" style={{ '--tint-a': c.tint[0], '--tint-b': c.tint[1] } as CSSProperties}>
+            {c.icon ? <CategoryIcon name={c.icon} className="size-7 sm:size-8" strokeWidth={1.5} /> : <LayoutGrid className="size-7 sm:size-8" strokeWidth={1.5} />}
           </span>
+          <span className="text-caption leading-snug text-fg sm:text-body-s">{c.name}</span>
         </Link>
       ))}
     </div>
@@ -88,7 +56,7 @@ export function Featured({ items }: { items: ListingCard[] }) {
 export function Deals({ items }: { items: ListingCard[] }) {
   if (items.length < 3) return null;
   return (
-    <section className="reveal rounded-xl bg-gradient-to-r from-[#ffe1cc] to-[#ffd0d6] p-4 sm:p-6 dark:from-[#4a2314] dark:to-[#4a1a24]">
+    <section className="reveal rounded-xl bg-[#ffe1cc] p-4 sm:p-6 dark:bg-[#4a2314]">
       <div className="mb-3 flex items-end justify-between gap-4">
         <div><h2 className="text-h2">Vừa giảm giá</h2><p className="text-body-s text-fg-2">Người bán đã hạ giá so với giá đăng ban đầu</p></div>
         <MoreLink to="/tim-kiem?discount=true" />
@@ -99,10 +67,10 @@ export function Deals({ items }: { items: ListingCard[] }) {
 }
 
 const BUDGETS = [
-  { label: 'Đồ miễn phí', sub: 'Tặng lại cho người cần', to: '/tim-kiem?maxPrice=0', bg: 'from-[#0f9d6c] to-[#0b7a5b]', icon: Gift },
-  { label: 'Dưới 500K', sub: 'Đồ nhỏ, dùng ngay', to: '/tim-kiem?minPrice=1000&maxPrice=500000', bg: 'from-[#5b5bd6] to-[#4338b8]' },
-  { label: '500K – 2 triệu', sub: 'Gia dụng, thể thao', to: '/tim-kiem?minPrice=500000&maxPrice=2000000', bg: 'from-[#e0457b] to-[#b8255c]' },
-  { label: '2 – 10 triệu', sub: 'Điện thoại, laptop, nội thất', to: '/tim-kiem?minPrice=2000000&maxPrice=10000000', bg: 'from-[#1f7ae0] to-[#1259b5]' },
+  { label: 'Đồ miễn phí', sub: 'Tặng lại cho người cần', to: '/tim-kiem?maxPrice=0' },
+  { label: 'Dưới 500K', sub: 'Đồ nhỏ, dùng ngay', to: '/tim-kiem?minPrice=1000&maxPrice=500000' },
+  { label: '500K – 2 triệu', sub: 'Gia dụng, thể thao', to: '/tim-kiem?minPrice=500000&maxPrice=2000000' },
+  { label: '2 – 10 triệu', sub: 'Điện thoại, laptop, nội thất', to: '/tim-kiem?minPrice=2000000&maxPrice=10000000' },
 ];
 
 export function Budgets() {
@@ -111,11 +79,12 @@ export function Budgets() {
       <SectionHeader title="Mua theo túi tiền" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {BUDGETS.map((b) => (
-          <Link key={b.label} to={b.to} className={cn('group relative overflow-hidden rounded-xl bg-gradient-to-br p-4 text-white transition hover:-translate-y-1 hover:shadow-lg sm:p-6', b.bg)}>
-            <span className="absolute -right-8 -top-10 size-32 rounded-full bg-white/10 transition duration-500 group-hover:scale-125" />
-            <p className="relative text-[18px] font-extrabold leading-tight sm:text-[22px]">{b.label}</p>
-            <p className="relative mt-1 text-body-s text-white/85">{b.sub}</p>
-            <ChevronRight className="relative mt-4 size-5 transition group-hover:translate-x-1" />
+          <Link key={b.label} to={b.to} className="group flex items-center justify-between gap-2 rounded-lg border border-line bg-surface p-4 transition-colors hover:border-brand sm:p-5">
+            <span>
+              <span className="block text-h4 group-hover:text-fg-brand">{b.label}</span>
+              <span className="text-body-s text-fg-2">{b.sub}</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-fg-3" />
           </Link>
         ))}
       </div>

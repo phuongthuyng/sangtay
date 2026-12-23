@@ -97,10 +97,10 @@
 
 /* Nền theo màu riêng của danh mục (--tint-a, --tint-b); nền tối dùng bản trầm của cùng màu */
 @utility cat-tint {
-  background: linear-gradient(135deg, var(--tint-a), var(--tint-b));
+  background: var(--tint-a);
   color: color-mix(in oklab, var(--tint-b) 45%, #141925);
   .dark & {
-    background: linear-gradient(135deg, color-mix(in oklab, var(--tint-b) 14%, #141925), color-mix(in oklab, var(--tint-b) 30%, #141925));
+    background: color-mix(in oklab, var(--tint-b) 20%, #141925);
     color: var(--tint-b);
   }
 }
