@@ -29,12 +29,19 @@
 - Lưu tin yêu thích, chat với người bán (câu hỏi nhanh, đang nhập…, đã xem — realtime), **trả giá ngay trong chat**, gửi ảnh và vị trí
 - **Mua ngay – thanh toán đảm bảo**: trả qua **VNPay** (thẻ ATM/Visa/QR) hoặc **chuyển khoản VietQR** (đơn tự xác nhận khi ngân hàng báo có qua webhook SePay/Casso) hoặc COD; Sang Tay giữ tiền đến khi người mua bấm “Đã nhận hàng”; mã giảm giá, giao tận nơi hoặc hẹn gặp trực tiếp; đơn chưa trả tự huỷ sau 30 phút; đánh giá người bán sau khi hoàn tất
 - Đăng nhập bằng **Google**, quên mật khẩu qua **email** (Resend), nhận **push notification** khi có tin nhắn / đơn hàng mới (Expo Notifications)
-- Theo dõi người bán, nhận thông báo khi có tin mới hoặc tin đã lưu giảm giá, báo cáo tin vi phạm
+- **Lưu tìm kiếm** và nhận thông báo khi có tin mới khớp; **hỏi đáp công khai** dưới tin; đăng tin **cần mua** để người bán chào hàng
+- Theo dõi người bán, nhận thông báo khi có tin mới hoặc tin đã lưu giảm giá
+- Khiếu nại đơn hàng kèm ảnh, theo dõi lịch sử từng đơn và mã vận đơn
 
 **Người bán**
 - Đăng / sửa tin với nhiều ảnh (nén & resize bằng sharp, lưu trên **Cloudinary**), thông số gợi ý theo danh mục, chọn địa điểm bằng GPS hoặc gợi ý địa chỉ Goong, gợi ý giá từ các tin tương tự, tự lưu nháp và xem trước
-- Quản lý tin: đang hiển thị / hết hạn / đã bán / đã ẩn, lượt xem – lượt lưu – lượt chat, đẩy tin, gia hạn 60 ngày; đánh dấu tài khoản cửa hàng
-- Quản lý đơn bán: xác nhận gửi hàng, nhận tiền vào ví khi đơn hoàn tất
+- Quản lý tin: đang hiển thị / hết hạn / đã bán / đã ẩn, lượt xem – lượt lưu – lượt chat, đẩy tin miễn phí mỗi 72 giờ, mua tin ưu tiên, gia hạn 60 ngày; chọn người mua khi đánh dấu đã bán
+- Quản lý đơn bán: xác nhận gửi hàng kèm mã vận đơn, trả lời khiếu nại, nhận tiền vào ví khi đơn hoàn tất
+- Ví có lịch sử giao dịch và yêu cầu rút tiền
+
+**An toàn & quản trị**
+- Chặn người dùng, tố cáo tin hoặc tài khoản, đánh giá hai chiều giữa người mua và người bán
+- Trang quản trị: xử lý tố cáo, phân xử khiếu nại, duyệt rút tiền và yêu cầu xác thực, khoá tài khoản
 
 **Khác**: giao diện sáng/tối, responsive mobile → desktop, toàn bộ tiếng Việt, định dạng tiền `18.500.000 đ`, thời gian “2 giờ trước”.
 
@@ -72,6 +79,7 @@ flowchart LR
 **Điểm kỹ thuật đáng chú ý**
 - **Một nguồn sự thật cho dữ liệu**: zod schema trong `packages/shared` dùng để validate ở API *và* ở form web/mobile; lỗi trả về theo từng trường bằng tiếng Việt.
 - **Thanh toán đảm bảo trong transaction** (`SELECT … FOR UPDATE`): khoá tin khi đặt, ghi nhận thanh toán **idempotent** (bảng `payment_events` unique theo provider + mã giao dịch) nên IPN VNPay gọi lại hay webhook ngân hàng gửi trùng đều an toàn; kiểm tra đúng số tiền; hoàn tiền vào ví nếu tiền về sau khi đơn đã huỷ.
+- **Đơn hàng không bị treo**: mỗi trạng thái có hạn xử lý (`deadline_at`), tác vụ nền tự huỷ, hoàn tiền hoặc hoàn tất khi quá hạn; mọi thay đổi số dư đi qua sổ giao dịch `wallet_transactions` trong cùng transaction với đơn.
 - **VNPay v2.1.0**: ký HMAC-SHA512 trên tham số đã sắp xếp, xác minh chữ ký ở cả IPN lẫn return URL, mã phản hồi IPN chuẩn (`00/01/02/04/97`); app mobile mở cổng bằng `WebBrowser.openAuthSessionAsync` và nhận kết quả qua deep link `sangtay://`.
 - **Vị trí an toàn**: toạ độ tin được làm tròn ~200 m trước khi lưu; khoảng cách tính bằng haversine trong SQL; key Goong REST chỉ nằm ở server.
 - **Tìm kiếm tiếng Việt không dấu** bằng cột `search_text` đã bỏ dấu + ILIKE theo từng từ.
@@ -134,8 +142,11 @@ Neon (Postgres) · Cloudinary (ảnh) · Render (API + WebSocket, [`render.yaml`
 | GET | `/api/listings/facets` · `/suggest` · `/price-suggestion` | Số tin theo bộ lọc, gợi ý từ khoá, gợi ý giá |
 | GET/POST | `/api/notifications` · `/unread-count` · `/read` · `/:id/read` | Thông báo trong ứng dụng |
 | POST/DELETE | `/api/users/:id/follow` | Theo dõi người bán |
+| GET/POST/DELETE | `/api/me/saved-searches` · `/api/listings/:id/questions` · `/api/wanted` · `/:id/offers` · `/:id/close` | Tìm kiếm đã lưu, hỏi đáp, tin cần mua |
+| POST | `/api/listings/:id/promote` · `/api/wallet/withdrawals` | Mua tin ưu tiên, yêu cầu rút tiền |
+| GET/POST | `/api/admin/queue` · `/reports/:id` · `/disputes/:id` · `/withdrawals/:id` · `/verifications/:id` | Quản trị (chỉ `role = admin`) |
 | GET | `/api/me/vouchers` · `/api/me/reviews` · `/api/me/following/listings` | Mã giảm giá, đánh giá, tin từ người bán đang theo dõi |
-| POST | `/api/orders` · `/:id/vnpay` · `/:id/ship` · `/:id/complete` · `/:id/cancel` · `/:id/review` | Đơn hàng, tạo link VNPay |
+| POST | `/api/orders` · `/:id/vnpay` · `/:id/ship` · `/:id/complete` · `/:id/cancel` · `/:id/dispute` · `/:id/review` | Đơn hàng, khiếu nại, tạo link VNPay |
 | GET | `/api/orders/:id/bank-transfer` | Thông tin chuyển khoản + ảnh VietQR |
 | GET/POST | `/api/payments/vnpay/ipn` · `/vnpay/return/web` · `/vnpay/return/app/:to` · `/bank-webhook` | Callback VNPay, webhook ngân hàng (SePay/Casso) |
 | GET | `/api/geo/autocomplete` · `/place/:id` · `/reverse` | Proxy Goong Maps (gợi ý địa chỉ, toạ độ) |
@@ -149,9 +160,9 @@ Sự kiện Socket.IO: `message:new`, `conversation:read`, `typing`, `order:new`
 |---|---|
 | ![](docs/screenshots/web-search.jpg) | ![](docs/screenshots/web-detail.jpg) |
 
-**Chat realtime**
-
-![](docs/screenshots/web-chat.jpg)
+| Cần mua | Chat realtime |
+|---|---|
+| ![](docs/screenshots/web-wanted.jpg) | ![](docs/screenshots/web-chat.jpg) |
 
 **Mobile app (Expo)**
 
