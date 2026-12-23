@@ -19,6 +19,8 @@ export const users = pgTable('users', {
   province: text('province'),
   district: text('district'),
   verified: boolean('verified').notNull().default(false),
+  /** Cửa hàng (bán chuyên) hay cá nhân */
+  isShop: boolean('is_shop').notNull().default(false),
   /** Số dư ví Sang Tay (VNĐ) — bản demo */
   walletBalance: bigint('wallet_balance', { mode: 'number' }).notNull().default(0),
   createdAt: createdAt(),
@@ -88,7 +90,11 @@ export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   conversationId: uuid('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
   senderId: uuid('sender_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['text', 'image', 'offer'] }).notNull().default('text'),
   body: text('body').notNull(),
+  imageUrl: text('image_url'),
+  offerAmount: bigint('offer_amount', { mode: 'number' }),
+  offerStatus: text('offer_status', { enum: ['pending', 'accepted', 'declined', 'replaced'] }),
   createdAt: createdAt(),
   readAt: timestamp('read_at', { withTimezone: true }),
 }, (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)]);
@@ -104,6 +110,9 @@ export const orders = pgTable('orders', {
   amount: bigint('amount', { mode: 'number' }).notNull(),
   shippingFee: bigint('shipping_fee', { mode: 'number' }).notNull(),
   serviceFee: bigint('service_fee', { mode: 'number' }).notNull(),
+  discount: bigint('discount', { mode: 'number' }).notNull().default(0),
+  voucherCode: text('voucher_code'),
+  deliveryMethod: text('delivery_method', { enum: ['shipping', 'meetup'] }).notNull().default('shipping'),
   total: bigint('total', { mode: 'number' }).notNull(),
   shippingName: text('shipping_name').notNull(),
   shippingPhone: text('shipping_phone').notNull(),
@@ -156,3 +165,41 @@ export const paymentEvents = pgTable('payment_events', {
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
   createdAt: createdAt(),
 }, (t) => [index('payment_events_order_idx').on(t.orderId), uniqueIndex('payment_events_provider_ref_uq').on(t.provider, t.ref)]);
+
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['order', 'offer', 'review', 'follow', 'price_drop', 'new_listing'] }).notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  link: text('link'),
+  createdAt: createdAt(),
+  readAt: timestamp('read_at', { withTimezone: true }),
+}, (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]);
+
+export const follows = pgTable('follows', {
+  followerId: uuid('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.followerId, t.sellerId] }), index('follows_seller_idx').on(t.sellerId)]);
+
+/** Mỗi người dùng mỗi mã một lần (đếm theo đơn chưa huỷ) */
+export const vouchers = pgTable('vouchers', {
+  code: text('code').primaryKey(),
+  description: text('description').notNull(),
+  type: text('type', { enum: ['shipping', 'fixed', 'percent'] }).notNull(),
+  value: bigint('value', { mode: 'number' }).notNull(),
+  maxDiscount: bigint('max_discount', { mode: 'number' }),
+  minOrder: bigint('min_order', { mode: 'number' }).notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const reports = pgTable('reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  reporterId: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull(),
+  detail: text('detail'),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('reports_listing_reporter_uq').on(t.listingId, t.reporterId)]);

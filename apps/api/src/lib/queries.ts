@@ -13,7 +13,8 @@ export const distanceSql = (pos: { lat: number; lng: number }) =>
 export const cardColumns = (viewerId?: string, pos?: { lat: number; lng: number }) => ({
   id: L.id, slug: L.slug, title: L.title, price: L.price, negotiable: L.negotiable, category: L.category,
   condition: L.condition, province: L.province, district: L.district, status: L.status, isPriority: L.isPriority,
-  allowShipping: L.allowShipping, createdAt: L.createdAt, views: L.views, sellerName: U.name,
+  allowShipping: L.allowShipping, createdAt: L.createdAt, views: L.views, attributes: L.attributes,
+  sellerName: U.name, sellerVerified: U.verified, sellerIsShop: U.isShop,
   image: sql<string | null>`(select li.url from listing_images li where li.listing_id = ${L.id} order by li.position limit 1)`,
   imageCount: sql<number>`(select count(*)::int from listing_images li where li.listing_id = ${L.id})`,
   isFavorite: viewerId
@@ -46,7 +47,7 @@ export async function countListings(where?: SQL) {
   return Number(r?.n ?? 0);
 }
 
-export async function getPublicUser(id: string): Promise<PublicUser> {
+export async function getPublicUser(id: string, viewerId?: string): Promise<PublicUser> {
   const [u] = await db.select().from(U).where(eq(U.id, id));
   if (!u) throw notFound('Không tìm thấy người dùng');
   const [stats] = await db.select({
@@ -54,14 +55,22 @@ export async function getPublicUser(id: string): Promise<PublicUser> {
     ratingCount: sql<number>`(select count(*)::int from reviews r where r.seller_id = ${id})`,
     active: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'active')`,
     sold: sql<number>`(select count(*)::int from listings l where l.seller_id = ${id} and l.status = 'sold')`,
+    followers: sql<number>`(select count(*)::int from follows f where f.seller_id = ${id})`,
+    following: viewerId ? sql<boolean>`exists(select 1 from follows f where f.seller_id = ${id} and f.follower_id = ${viewerId})` : sql<boolean>`false`,
+    asked: sql<number>`(select count(distinct c.id)::int from conversations c join messages m on m.conversation_id = c.id and m.sender_id = c.buyer_id where c.seller_id = ${id})`,
+    replied: sql<number>`(select count(distinct c.id)::int from conversations c join messages m on m.conversation_id = c.id and m.sender_id = c.seller_id where c.seller_id = ${id})`,
   }).from(sql`(select 1) as one`);
+  const asked = Number(stats?.asked ?? 0);
   return {
     id: u.id, name: u.name, avatarUrl: u.avatarUrl, province: u.province, district: u.district, bio: u.bio,
-    verified: u.verified, joinedAt: iso(u.createdAt), lastActiveAt: iso(u.lastActiveAt),
+    verified: u.verified, isShop: u.isShop, joinedAt: iso(u.createdAt), lastActiveAt: iso(u.lastActiveAt),
     ratingAvg: Math.round(Number(stats?.ratingAvg ?? 0) * 10) / 10,
     ratingCount: Number(stats?.ratingCount ?? 0),
     activeListingCount: Number(stats?.active ?? 0),
     soldCount: Number(stats?.sold ?? 0),
+    followerCount: Number(stats?.followers ?? 0),
+    isFollowing: Boolean(stats?.following),
+    responseRate: asked ? Math.min(100, Math.round((Number(stats?.replied ?? 0) / asked) * 100)) : null,
     phoneMasked: u.phone ? maskPhone(u.phone) : 'Chưa cập nhật',
   };
 }

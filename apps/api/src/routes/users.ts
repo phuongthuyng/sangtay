@@ -1,21 +1,41 @@
-import type { MyListingStats, Review } from '@sangtay/shared';
+import type { MyListingStats, MyReviews, Review } from '@sangtay/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { db, schema } from '../db';
-import { me, requireAuth } from '../lib/auth';
-import { notFound, param } from '../lib/http';
-import { getPublicUser, iso, listCards } from '../lib/queries';
+import { me, optionalAuth, requireAuth } from '../lib/auth';
+import { badRequest, notFound, param } from '../lib/http';
+import { notify } from '../lib/notify';
+import { activeOnly, getPublicUser, iso, listCards } from '../lib/queries';
+import { listVouchers } from '../lib/vouchers';
 
-const { listings: L, reviews: R, users: U } = schema;
+const { follows: FO, listings: L, reviews: R, users: U } = schema;
 export const usersRouter = Router();
 export const meRouter = Router();
 
 const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 
-usersRouter.get('/:id', async (req, res) => {
+usersRouter.get('/:id', optionalAuth, async (req, res) => {
   const id = param(req, 'id');
   if (!isUuid(id)) throw notFound('Không tìm thấy người dùng');
-  res.json(await getPublicUser(id));
+  res.json(await getPublicUser(id, req.user?.id));
+});
+
+usersRouter.post('/:id/follow', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  const viewer = me(req);
+  if (!isUuid(id)) throw notFound('Không tìm thấy người dùng');
+  if (id === viewer.id) throw badRequest('Bạn không thể theo dõi chính mình');
+  await getPublicUser(id);
+  const added = await db.insert(FO).values({ followerId: viewer.id, sellerId: id }).onConflictDoNothing().returning();
+  if (added.length) void notify([id], { type: 'follow', title: 'Bạn có người theo dõi mới', body: `${viewer.name} vừa theo dõi bạn`, link: `/nguoi-ban/${viewer.id}` });
+  res.json({ isFollowing: true });
+});
+
+usersRouter.delete('/:id/follow', requireAuth, async (req, res) => {
+  const id = param(req, 'id');
+  if (!isUuid(id)) throw notFound('Không tìm thấy người dùng');
+  await db.delete(FO).where(and(eq(FO.followerId, me(req).id), eq(FO.sellerId, id)));
+  res.json({ isFollowing: false });
 });
 
 usersRouter.get('/:id/reviews', async (req, res) => {
@@ -79,3 +99,36 @@ meRouter.get('/favorites', requireAuth, async (req, res) => {
   res.json(items);
 });
 
+
+meRouter.get('/reviews', requireAuth, async (req, res) => {
+  const userId = me(req).id;
+  const cols = {
+    id: R.id, rating: R.rating, comment: R.comment, createdAt: R.createdAt, listingTitle: R.listingTitle,
+    personId: U.id, personName: U.name, personAvatar: U.avatarUrl,
+  };
+  const [received, given] = await Promise.all([
+    db.select(cols).from(R).innerJoin(U, eq(U.id, R.reviewerId)).where(eq(R.sellerId, userId)).orderBy(desc(R.createdAt)).limit(100),
+    db.select(cols).from(R).innerJoin(U, eq(U.id, R.sellerId)).where(eq(R.reviewerId, userId)).orderBy(desc(R.createdAt)).limit(100),
+  ]);
+  const base = (r: (typeof received)[number]) => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: iso(r.createdAt), listingTitle: r.listingTitle });
+  const person = (r: (typeof received)[number]) => ({ id: r.personId, name: r.personName, avatarUrl: r.personAvatar });
+  const self = { id: userId, name: me(req).name, avatarUrl: null };
+  const out: MyReviews = {
+    received: received.map((r) => ({ ...base(r), reviewer: person(r) })),
+    given: given.map((r) => ({ ...base(r), reviewer: self, seller: person(r) })),
+  };
+  res.json(out);
+});
+
+meRouter.get('/vouchers', requireAuth, async (req, res) => {
+  res.json(await listVouchers(me(req).id));
+});
+
+/** Tin mới của những người bán đang theo dõi */
+meRouter.get('/following/listings', requireAuth, async (req, res) => {
+  const userId = me(req).id;
+  res.json(await listCards({
+    where: and(activeOnly(), sql`${L.sellerId} in (select seller_id from follows where follower_id = ${userId})`),
+    orderBy: [desc(L.createdAt)], limit: 20, viewerId: userId,
+  }));
+});

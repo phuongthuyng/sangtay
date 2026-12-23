@@ -36,6 +36,7 @@ export const conditionLabel = (v: string) => CONDITIONS.find((c) => c.value === 
 
 export const SORTS = [
   { value: 'newest', label: 'Tin mới nhất' },
+  { value: 'popular', label: 'Xem nhiều nhất' },
   { value: 'price_asc', label: 'Giá thấp → cao' },
   { value: 'price_desc', label: 'Giá cao → thấp' },
   { value: 'nearest', label: 'Gần tôi nhất' },
@@ -58,3 +59,7 @@ export const CATEGORY_FIELDS: Record<string, string[]> = {
   'the-thao': ['Thương hiệu', 'Kích thước / Trọng lượng'],
   'giai-tri': ['Thể loại', 'Thương hiệu'],
 };
+
+/** Tên thông số chứa thương hiệu, tuỳ danh mục */
+export const BRAND_FIELDS = ['Hãng', 'Thương hiệu'];
+export const WARRANTY_FIELD = 'Bảo hành';

@@ -39,14 +39,14 @@ const jitter = (seedN: number) => ((Math.sin(seedN * 12.9898) * 43758.5453) % 1)
 
 export async function seed({ quiet = false } = {}) {
   await runMigrations();
-  await db.execute(sql`truncate table payment_events, password_resets, push_tokens, reviews, orders, messages, conversations, favorites, listing_images, listings, users restart identity cascade`);
+  await db.execute(sql`truncate table reports, notifications, follows, payment_events, password_resets, push_tokens, reviews, orders, messages, conversations, favorites, listing_images, listings, users restart identity cascade`);
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const userIds: Record<string, string> = {};
   for (const u of USERS) {
     const [row] = await db.insert(schema.users).values({
       name: u.name, phone: u.phone, email: u.email ?? null, passwordHash, avatarUrl: await seedImageUrl(avatarPath(u.key).replace('/uploads/seed/', '')), bio: u.bio ?? null,
-      province: u.province, district: u.district, verified: u.verified ?? false,
+      province: u.province, district: u.district, verified: u.verified ?? false, isShop: u.isShop ?? false,
       walletBalance: u.key === 'anh' ? 50_000_000 : 2_000_000,
       createdAt: hoursAgo(u.joinedDaysAgo * 24), lastActiveAt: minutesAgo(Math.floor(Math.random() * 300)),
     }).returning({ id: schema.users.id });
@@ -114,6 +114,10 @@ export async function seed({ quiet = false } = {}) {
     await db.insert(schema.reviews).values({
       reviewerId: userIds[reviewer]!, sellerId: userIds[seller]!, rating, comment, createdAt: hoursAgo(days * 24),
     });
+  }
+
+  for (const [follower, seller] of [['anh', 'hung'], ['khoa', 'hung'], ['vy', 'hung'], ['lan', 'mai'], ['khoa', 'anh'], ['vy', 'anh'], ['son', 'tuan']]) {
+    await db.insert(schema.follows).values({ followerId: userIds[follower!]!, sellerId: userIds[seller!]! });
   }
 
   // tài khoản demo đã lưu vài tin

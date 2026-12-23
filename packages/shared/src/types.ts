@@ -9,12 +9,17 @@ export interface PublicUser {
   district: string | null;
   bio: string | null;
   verified: boolean;
+  isShop: boolean;
   joinedAt: string;
   lastActiveAt: string;
   ratingAvg: number;
   ratingCount: number;
   activeListingCount: number;
   soldCount: number;
+  followerCount: number;
+  isFollowing: boolean;
+  /** % cuộc trò chuyện người bán có trả lời; null khi chưa có ai nhắn */
+  responseRate: number | null;
   /** Đã che bớt, ví dụ "0909 •••• 56" */
   phoneMasked: string;
 }
@@ -30,6 +35,7 @@ export interface Me {
   district: string | null;
   bio: string | null;
   verified: boolean;
+  isShop: boolean;
   walletBalance: number;
   joinedAt: string;
   hasPassword: boolean;
@@ -55,6 +61,10 @@ export interface ListingCard {
   views: number;
   isFavorite?: boolean;
   sellerName?: string;
+  sellerVerified?: boolean;
+  sellerIsShop?: boolean;
+  /** Vài thông số chính để hiện trên thẻ dạng danh sách */
+  attributes?: Record<string, string>;
   /** Có khi người xem gửi kèm vị trí */
   distanceKm?: number | null;
 }
@@ -63,6 +73,8 @@ export interface ListingDetail extends ListingCard {
   description: string;
   images: string[];
   attributes: Record<string, string>;
+  /** Giá người bán đã đồng ý với người đang xem (qua trả giá trong chat) */
+  agreedPrice: number | null;
   updatedAt: string;
   expiresAt: string;
   favoriteCount: number;
@@ -80,20 +92,28 @@ export interface Paginated<T> {
   totalPages: number;
 }
 
+export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'replaced';
+
 export interface Message {
   id: string;
   conversationId: string;
   senderId: string;
+  type: 'text' | 'image' | 'offer';
+  /** Luôn có nội dung chữ, kể cả tin ảnh và trả giá, để hiện ở danh sách và thông báo */
   body: string;
+  imageUrl: string | null;
+  offerAmount: number | null;
+  offerStatus: OfferStatus | null;
   createdAt: string;
   readAt: string | null;
 }
 
 export interface Conversation {
   id: string;
-  listing: Pick<ListingCard, 'id' | 'slug' | 'title' | 'price' | 'image' | 'status'>;
-  other: Pick<PublicUser, 'id' | 'name' | 'avatarUrl' | 'lastActiveAt'>;
+  listing: Pick<ListingCard, 'id' | 'slug' | 'title' | 'price' | 'image' | 'status' | 'negotiable'>;
+  other: Pick<PublicUser, 'id' | 'name' | 'avatarUrl' | 'lastActiveAt' | 'verified'>;
   role: 'buyer' | 'seller';
+  agreedPrice: number | null;
   lastMessage: Pick<Message, 'body' | 'createdAt' | 'senderId'> | null;
   unreadCount: number;
   updatedAt: string;
@@ -111,7 +131,12 @@ export interface Order {
   amount: number;
   shippingFee: number;
   serviceFee: number;
+  discount: number;
+  voucherCode: string | null;
+  deliveryMethod: 'shipping' | 'meetup';
   total: number;
+  /** Người mua đã đánh giá đơn này */
+  reviewed: boolean;
   shippingName: string;
   shippingPhone: string;
   shippingAddress: string;
@@ -150,6 +175,49 @@ export interface Review {
   createdAt: string;
   reviewer: Pick<PublicUser, 'id' | 'name' | 'avatarUrl'>;
   listingTitle: string | null;
+}
+
+export interface MyReviews {
+  received: Review[];
+  given: (Review & { seller: Pick<PublicUser, 'id' | 'name' | 'avatarUrl'> })[];
+}
+
+export interface AppNotification {
+  id: string;
+  type: 'order' | 'offer' | 'review' | 'follow' | 'price_drop' | 'new_listing';
+  title: string;
+  body: string;
+  /** Đường dẫn trên web */
+  link: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface Voucher {
+  code: string;
+  description: string;
+  type: 'shipping' | 'fixed' | 'percent';
+  value: number;
+  maxDiscount: number | null;
+  minOrder: number;
+  expiresAt: string | null;
+  /** Người đang đăng nhập đã dùng mã này */
+  used: boolean;
+}
+
+export interface SearchFacets {
+  brands: { name: string; count: number }[];
+  categories: Record<string, number>;
+  personal: number;
+  shop: number;
+  maxPrice: number;
+}
+
+export interface PriceSuggestion {
+  count: number;
+  low: number;
+  median: number;
+  high: number;
 }
 
 export interface MyListingStats {

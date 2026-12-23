@@ -20,7 +20,7 @@ export const authRouter = Router();
 type UserRow = typeof U.$inferSelect;
 export const toMe = (u: UserRow): Me => ({
   id: u.id, name: u.name, phone: u.phone, email: u.email, avatarUrl: u.avatarUrl, province: u.province,
-  district: u.district, bio: u.bio, verified: u.verified, walletBalance: u.walletBalance, joinedAt: iso(u.createdAt),
+  district: u.district, bio: u.bio, verified: u.verified, isShop: u.isShop, walletBalance: u.walletBalance, joinedAt: iso(u.createdAt),
   hasPassword: Boolean(u.passwordHash), googleLinked: Boolean(u.googleId),
 });
 

@@ -28,6 +28,7 @@ export const profileUpdateSchema = z.object({
   district: z.string().optional(),
   avatarUrl: z.string().optional(),
   phone: phoneVN.optional(),
+  isShop: z.boolean().optional(),
 });
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 
@@ -55,6 +56,15 @@ export const listingQuerySchema = z.object({
   q: z.string().trim().optional(),
   category: z.string().optional(),
   province: z.string().optional(),
+  district: z.string().optional(),
+  brand: z.string().optional(),
+  /** Chỉ tin còn bảo hành */
+  warranty: z.coerce.boolean().optional(),
+  /** Chỉ người bán đã xác thực */
+  verified: z.coerce.boolean().optional(),
+  sellerType: z.enum(['personal', 'shop']).optional(),
+  /** Danh sách id, cách nhau bằng dấu phẩy (tin vừa xem) */
+  ids: z.string().optional(),
   minPrice: z.coerce.number().int().min(0).optional(),
   maxPrice: z.coerce.number().int().min(0).optional(),
   condition: z.string().optional(),
@@ -76,6 +86,30 @@ export const messageInputSchema = z.object({
   body: z.string().trim().min(1).max(2000),
 });
 
+export const imageMessageSchema = z.object({
+  imageUrl: z.string().min(1).max(500).refine((u) => /^(https:\/\/|\/uploads\/)/.test(u), 'Ảnh không hợp lệ'),
+});
+
+export const offerInputSchema = z.object({
+  amount: z.coerce.number().int().min(1_000, 'Giá đề nghị tối thiểu 1.000 đ').max(100_000_000_000),
+});
+
+export const offerResponseSchema = z.object({ accept: z.boolean() });
+
+export const REPORT_REASONS = [
+  { value: 'fake', label: 'Hàng giả, hàng nhái' },
+  { value: 'scam', label: 'Có dấu hiệu lừa đảo' },
+  { value: 'wrong_info', label: 'Thông tin hoặc hình ảnh sai' },
+  { value: 'sold', label: 'Đã bán nhưng chưa gỡ tin' },
+  { value: 'banned', label: 'Hàng cấm mua bán' },
+  { value: 'other', label: 'Lý do khác' },
+] as const;
+
+export const reportInputSchema = z.object({
+  reason: z.enum(REPORT_REASONS.map((r) => r.value) as [string, ...string[]], 'Chọn lý do'),
+  detail: z.string().trim().max(500).optional(),
+});
+
 export const startConversationSchema = z.object({
   listingId: z.string().min(1),
   message: z.string().trim().max(2000).optional(),
@@ -95,6 +129,8 @@ export const orderInputSchema = z.object({
   shippingPhone: phoneVN,
   shippingAddress: z.string().trim().min(8, 'Nhập địa chỉ nhận hàng'),
   note: z.string().trim().max(300).optional(),
+  deliveryMethod: z.enum(['shipping', 'meetup']).optional(),
+  voucherCode: z.string().trim().toUpperCase().max(30).optional(),
 });
 export type OrderInput = z.infer<typeof orderInputSchema>;
 
@@ -122,6 +158,22 @@ export const reviewInputSchema = z.object({
   comment: z.string().trim().max(500).optional(),
 });
 
+export const DELIVERY_METHODS = [
+  { value: 'shipping', label: 'Giao hàng tận nơi', hint: 'Người bán gửi hàng đến địa chỉ của bạn' },
+  { value: 'meetup', label: 'Hẹn gặp trực tiếp', hint: 'Tự hẹn địa điểm với người bán, miễn phí' },
+] as const;
+export type DeliveryMethod = (typeof DELIVERY_METHODS)[number]['value'];
+
 /** Phí cố định cho bản demo */
 export const SHIPPING_FEE = 30_000;
 export const serviceFee = (amount: number) => Math.min(Math.round(amount * 0.01 / 1000) * 1000, 50_000);
+
+export interface VoucherRule { type: 'shipping' | 'fixed' | 'percent'; value: number; maxDiscount: number | null; minOrder: number }
+
+/** Số tiền được giảm; bằng 0 khi đơn chưa đủ điều kiện */
+export function voucherDiscount(v: VoucherRule, amount: number, shippingFee: number): number {
+  if (amount < v.minOrder) return 0;
+  if (v.type === 'shipping') return Math.min(v.value, shippingFee);
+  const raw = v.type === 'fixed' ? v.value : Math.round((amount * v.value) / 100 / 1000) * 1000;
+  return Math.min(raw, v.maxDiscount ?? raw, amount);
+}

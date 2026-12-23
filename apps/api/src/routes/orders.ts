@@ -6,10 +6,12 @@ import { db, schema } from '../db';
 import { env, features } from '../env';
 import { me, requireAuth } from '../lib/auth';
 import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib/http';
-import { notifyOrder } from '../lib/notify';
+import { notify, notifyOrder } from '../lib/notify';
+import { getAgreedPrice } from '../lib/offers';
 import { iso } from '../lib/queries';
 import { bankTransferInfo } from '../lib/vietqr';
 import { buildPaymentUrl } from '../lib/vnpay';
+import { applyVoucher } from '../lib/vouchers';
 
 const { orders: O, listings: L, users: U, reviews: R } = schema;
 export const ordersRouter = Router();
@@ -27,12 +29,13 @@ async function load(userId: string, id?: string, role?: 'buyer' | 'seller'): Pro
   const rows = await db.select({
     o: O, lTitle: L.title, lSlug: L.slug, lPrice: L.price,
     lImage: sql<string | null>`(select li.url from listing_images li where li.listing_id = ${L.id} order by li.position limit 1)`,
+    reviewed: sql<boolean>`exists (select 1 from reviews r where r.order_id = ${O.id})`,
     uId: U.id, uName: U.name, uAvatar: U.avatarUrl,
   }).from(O).innerJoin(L, eq(L.id, O.listingId)).innerJoin(U, eq(U.id, counterpart))
     .where(and(who, id ? eq(O.id, id) : undefined)).orderBy(desc(O.createdAt));
   return rows.map(({ o, ...r }) => ({
     id: o.id, code: o.code, status: o.status, paymentMethod: o.paymentMethod, amount: o.amount, shippingFee: o.shippingFee,
-    serviceFee: o.serviceFee, total: o.total, shippingName: o.shippingName, shippingPhone: o.shippingPhone,
+    serviceFee: o.serviceFee, discount: o.discount, voucherCode: o.voucherCode, deliveryMethod: o.deliveryMethod, total: o.total, reviewed: r.reviewed, shippingName: o.shippingName, shippingPhone: o.shippingPhone,
     shippingAddress: o.shippingAddress, note: o.note, createdAt: iso(o.createdAt),
     paidAt: o.paidAt ? iso(o.paidAt) : null, paymentRef: o.paymentRef,
     role: o.buyerId === userId ? 'buyer' : 'seller',
@@ -62,6 +65,8 @@ ordersRouter.get('/:id', async (req, res) => {
  * - VNPay / chuyển khoản VietQR: đơn "chờ thanh toán", giữ hàng 30 phút; tiền về tài khoản Sang Tay và được giữ hộ
  *   đến khi người mua bấm "Đã nhận hàng" mới chuyển vào ví người bán.
  * - COD: xác nhận ngay, người mua trả tiền mặt khi nhận hàng.
+ * Giá lấy theo mức hai bên đã chốt trong chat nếu có. Mã giảm giá do Sang Tay chịu nên chỉ áp dụng cho đơn trả trước
+ * (với COD, người bán thu tiền mặt và sẽ bị thiếu phần giảm).
  * Khoá dòng tin đăng (SELECT … FOR UPDATE) để hai người không thể mua cùng lúc một món.
  */
 ordersRouter.post('/', async (req, res) => {
@@ -70,17 +75,23 @@ ordersRouter.post('/', async (req, res) => {
   const f = features();
   if (input.paymentMethod === 'vnpay' && !f.vnpay && !f.demoPayments) throw badRequest('VNPay chưa được cấu hình');
   if (input.paymentMethod === 'bank' && !f.vietqr && !f.demoPayments) throw badRequest('Chuyển khoản chưa được cấu hình');
+  if (input.voucherCode && input.paymentMethod === 'cod') throw badRequest('Mã giảm giá chỉ áp dụng khi thanh toán trước', { voucherCode: 'Không áp dụng cho COD' });
   const created = await db.transaction(async (tx) => {
     const [l] = await tx.select().from(L).where(eq(L.id, input.listingId)).for('update');
     if (!l) throw notFound('Tin đăng không tồn tại');
     if (l.sellerId === userId) throw badRequest('Bạn không thể mua tin của chính mình');
     if (l.status !== 'active') throw new HttpError(409, 'Sản phẩm đã được bán hoặc không còn hiển thị');
     if (!l.allowShipping) throw badRequest('Người bán chưa bật mua qua Sang Tay cho tin này — hãy chat để giao dịch trực tiếp');
-    const fee = serviceFee(l.price);
+    const amount = (await getAgreedPrice(tx, l.id, userId)) ?? l.price;
+    const deliveryMethod = input.deliveryMethod ?? 'shipping';
+    const shippingFee = deliveryMethod === 'meetup' ? 0 : SHIPPING_FEE;
+    const fee = serviceFee(amount);
+    const discount = input.voucherCode ? await applyVoucher(tx, { code: input.voucherCode, userId, amount, shippingFee }) : 0;
     const [o] = await tx.insert(O).values({
       code: newCode(), listingId: l.id, buyerId: userId, sellerId: l.sellerId,
       status: input.paymentMethod === 'cod' ? 'paid' : 'pending_payment', paymentMethod: input.paymentMethod,
-      amount: l.price, shippingFee: SHIPPING_FEE, serviceFee: fee, total: l.price + SHIPPING_FEE + fee,
+      amount, shippingFee, serviceFee: fee, discount, voucherCode: discount ? input.voucherCode : null, deliveryMethod,
+      total: amount + shippingFee + fee - discount,
       shippingName: input.shippingName, shippingPhone: input.shippingPhone, shippingAddress: input.shippingAddress,
       note: input.note ?? null,
     }).returning({ id: O.id });
@@ -186,6 +197,9 @@ ordersRouter.post('/:id/review', async (req, res) => {
   await db.insert(R).values({
     orderId: o.id, reviewerId: userId, sellerId: o.counterpart.id, rating: input.rating,
     comment: input.comment ?? null, listingTitle: o.listing.title,
+  });
+  void notify([o.counterpart.id], {
+    type: 'review', title: `Bạn nhận được đánh giá ${input.rating} sao`, body: input.comment || `Đánh giá cho "${o.listing.title}"`, link: '/danh-gia',
   });
   res.status(201).json({ ok: true });
 });

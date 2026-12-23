@@ -1,3 +1,4 @@
+import type { AppNotification } from '@sangtay/shared';
 import { eq, inArray } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { env } from '../env';
@@ -10,6 +11,19 @@ import { sendPush } from './push';
  * Không chờ: lỗi gửi thông báo không được làm hỏng request chính.
  */
 const { users: U, orders: O, listings: L } = schema;
+
+/** Lưu vào trung tâm thông báo, báo realtime cho web/app đang mở và gửi push */
+export async function notify(userIds: string[], n: { type: AppNotification['type']; title: string; body: string; link: string; data?: Record<string, string> }) {
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return;
+  try {
+    await db.insert(schema.notifications).values(ids.map((userId) => ({ userId, type: n.type, title: n.title, body: n.body, link: n.link })));
+    emitToUsers(ids, 'notification:new', { type: n.type });
+    void sendPush(ids, { title: n.title, body: n.body, data: { type: n.type, ...n.data } });
+  } catch (e) {
+    console.error('notify lỗi', e);
+  }
+}
 
 export function notifyNewMessage(p: { to: string; fromName: string; body: string; conversationId: string; listingTitle: string }) {
   void sendPush([p.to], {
@@ -37,7 +51,7 @@ export async function notifyOrder(orderId: string, event: OrderEvent, actorId?: 
     let targets = copy.to === 'buyer' ? [o.o.buyerId] : copy.to === 'seller' ? [o.o.sellerId] : [o.o.buyerId, o.o.sellerId];
     if (actorId && copy.to === 'both') targets = targets.filter((id) => id !== actorId);
     emitToUsers([o.o.buyerId, o.o.sellerId], event === 'new' ? 'order:new' : 'order:updated', { id: orderId });
-    void sendPush(targets, { title: copy.headline, body: copy.detail(o.title), data: { type: 'order', orderId } });
+    void notify(targets, { type: 'order', title: copy.headline, body: copy.detail(o.title), link: `/don-hang/${orderId}`, data: { orderId } });
     const users = await db.select({ id: U.id, name: U.name, email: U.email }).from(U).where(inArray(U.id, targets));
     for (const u of users) {
       if (!u.email) continue;

@@ -1,6 +1,6 @@
 import {
-  CATEGORIES, listingInputSchema, listingQuerySchema, listingStatusSchema, removeDiacritics, slugify,
-  type ListingDetail, type Paginated, type ListingCard,
+  BRAND_FIELDS, CATEGORIES, formatPrice, listingInputSchema, listingQuerySchema, listingStatusSchema, removeDiacritics, reportInputSchema, slugify, WARRANTY_FIELD,
+  type ListingCard, type ListingDetail, type ListingQuery, type Paginated, type PriceSuggestion, type SearchFacets,
 } from '@sangtay/shared';
 import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, sql, type SQL } from 'drizzle-orm';
 import { Router } from 'express';
@@ -8,9 +8,11 @@ import { db, schema } from '../db';
 import { me, optionalAuth, requireAuth } from '../lib/auth';
 import { forbidden, notFound, param, parse } from '../lib/http';
 import { resolveListingLocation } from '../lib/goong';
+import { notify } from '../lib/notify';
+import { getAgreedPrice } from '../lib/offers';
 import { activeOnly, countListings, distanceSql, getPublicUser, iso, listCards } from '../lib/queries';
 
-const { listings: L, listingImages: LI, favorites: F } = schema;
+const { listings: L, listingImages: LI, favorites: F, users: U } = schema;
 export const listingsRouter = Router();
 
 const searchTextOf = (title: string, description: string, attrs: Record<string, string>) =>
@@ -39,27 +41,46 @@ listingsRouter.get('/home', optionalAuth, async (req, res) => {
   });
 });
 
+const brandSql = sql`coalesce(${sql.join(BRAND_FIELDS.map((f) => sql`${L.attributes}->>${sql.raw(`'${f}'`)}`), sql`, `)})`;
+const warrantySql = sql`${L.attributes}->>${sql.raw(`'${WARRANTY_FIELD}'`)}`;
+
+const textMatch = (q: string) =>
+  removeDiacritics(q).toLowerCase().split(/\s+/).map((w) => w.replace(/[%_]/g, '')).filter(Boolean).map((w) => ilike(L.searchText, `%${w}%`));
+
+/** Điều kiện lọc dùng chung cho kết quả tìm kiếm và số đếm trên bộ lọc; bỏ qua nhóm lọc nằm trong `skip` */
+function filterConds(q: ListingQuery, skip: (keyof ListingQuery)[] = []) {
+  const has = <K extends keyof ListingQuery>(k: K) => q[k] != null && q[k] !== '' && q[k] !== false && !skip.includes(k);
+  const conds: (SQL | undefined)[] = [activeOnly()];
+  if (has('q')) conds.push(...textMatch(q.q!));
+  if (has('ids')) {
+    const ids = q.ids!.split(',').filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 60);
+    conds.push(ids.length ? inArray(L.id, ids) : sql`false`);
+  }
+  if (has('category')) conds.push(eq(L.category, q.category!));
+  if (has('province')) conds.push(eq(L.province, q.province!));
+  if (has('district')) conds.push(eq(L.district, q.district!));
+  if (has('minPrice')) conds.push(gte(L.price, q.minPrice!));
+  if (has('maxPrice')) conds.push(lte(L.price, q.maxPrice!));
+  if (has('condition')) conds.push(inArray(L.condition, q.condition!.split(',')));
+  if (has('brand')) conds.push(inArray(brandSql, q.brand!.split(',')));
+  if (has('warranty')) conds.push(sql`${warrantySql} <> '' and ${warrantySql} not ilike 'hết%' and ${warrantySql} not ilike 'không%'`);
+  if (has('verified')) conds.push(eq(U.verified, true));
+  if (has('sellerType')) conds.push(eq(U.isShop, q.sellerType === 'shop'));
+  if (has('shipping')) conds.push(eq(L.allowShipping, true));
+  if (has('sellerId')) conds.push(eq(L.sellerId, q.sellerId!));
+  return conds;
+}
+
 listingsRouter.get('/', optionalAuth, async (req, res) => {
   const q = parse(listingQuerySchema, req.query);
-  const conds: (SQL | undefined)[] = [activeOnly()];
-  if (q.q) {
-    for (const word of removeDiacritics(q.q).toLowerCase().split(/\s+/).filter(Boolean)) {
-      conds.push(ilike(L.searchText, `%${word.replace(/[%_]/g, '')}%`));
-    }
-  }
-  if (q.category) conds.push(eq(L.category, q.category));
-  if (q.province) conds.push(eq(L.province, q.province));
-  if (q.minPrice != null) conds.push(gte(L.price, q.minPrice));
-  if (q.maxPrice != null) conds.push(lte(L.price, q.maxPrice));
-  if (q.condition) conds.push(inArray(L.condition, q.condition.split(',')));
-  if (q.shipping) conds.push(eq(L.allowShipping, true));
-  if (q.sellerId) conds.push(eq(L.sellerId, q.sellerId));
+  const conds = filterConds(q);
   const pos = q.lat != null && q.lng != null ? { lat: q.lat, lng: q.lng } : undefined;
   if (pos && q.radiusKm) conds.push(sql`${distanceSql(pos)} <= ${q.radiusKm}`);
   const where = and(...conds);
   const orderBy =
     q.sort === 'price_asc' ? [asc(L.price)]
       : q.sort === 'price_desc' ? [desc(L.price)]
+        : q.sort === 'popular' ? [desc(L.views)]
         : q.sort === 'nearest' && pos ? [sql`${distanceSql(pos)} asc nulls last`, desc(L.createdAt)]
           : [desc(L.createdAt)];
   const [items, total] = await Promise.all([
@@ -68,6 +89,58 @@ listingsRouter.get('/', optionalAuth, async (req, res) => {
   ]);
   const body: Paginated<ListingCard> = { items, total, page: q.page, pageSize: q.pageSize, totalPages: Math.max(1, Math.ceil(total / q.pageSize)) };
   res.json(body);
+});
+
+/** Số đếm cho cột bộ lọc. Mỗi nhóm bỏ qua lựa chọn của chính nó để vẫn thấy các lựa chọn còn lại */
+listingsRouter.get('/facets', async (req, res) => {
+  const q = parse(listingQuerySchema, req.query);
+  const n = sql<number>`count(*)::int`;
+  const [brands, categories, types, [max]] = await Promise.all([
+    db.select({ name: sql<string>`${brandSql}`, n }).from(L).innerJoin(U, eq(U.id, L.sellerId))
+      .where(and(...filterConds(q, ['brand']), sql`${brandSql} <> ''`)).groupBy(sql`1`).orderBy(desc(n), sql`1`).limit(12),
+    db.select({ slug: L.category, n }).from(L).innerJoin(U, eq(U.id, L.sellerId)).where(and(...filterConds(q, ['category', 'brand']))).groupBy(L.category),
+    db.select({ isShop: U.isShop, n }).from(L).innerJoin(U, eq(U.id, L.sellerId)).where(and(...filterConds(q, ['sellerType']))).groupBy(U.isShop),
+    db.select({ price: sql<string>`coalesce(max(${L.price}), 0)` }).from(L).innerJoin(U, eq(U.id, L.sellerId)).where(and(...filterConds(q, ['minPrice', 'maxPrice']))),
+  ]);
+  const out: SearchFacets = {
+    brands: brands.map((b) => ({ name: b.name, count: Number(b.n) })),
+    categories: Object.fromEntries(categories.map((c) => [c.slug, Number(c.n)])),
+    personal: Number(types.find((t) => !t.isShop)?.n ?? 0),
+    shop: Number(types.find((t) => t.isShop)?.n ?? 0),
+    maxPrice: Number(max?.price ?? 0),
+  };
+  res.json(out);
+});
+
+/** Gợi ý khi gõ ô tìm kiếm */
+listingsRouter.get('/suggest', async (req, res) => {
+  const q = String(req.query.q ?? '').trim().slice(0, 100);
+  if (q.length < 2) return void res.json([]);
+  const words = removeDiacritics(q).toLowerCase().split(/\s+/).map((w) => w.replace(/[%_]/g, '')).filter(Boolean);
+  const rows = await db.select({ id: L.id, slug: L.slug, title: L.title, category: L.category, price: L.price }).from(L)
+    .where(and(activeOnly(), ...words.map((w) => ilike(L.slug, `%${w}%`)))).orderBy(desc(L.views)).limit(6);
+  res.json(rows);
+});
+
+/** Khoảng giá của các tin cùng danh mục có tên gần giống, gợi ý khi đăng bán */
+listingsRouter.get('/price-suggestion', async (req, res) => {
+  const category = String(req.query.category ?? '');
+  const words = removeDiacritics(String(req.query.title ?? '')).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1).slice(0, 8);
+  if (!category || !words.length) return void res.json(null);
+  // tin càng trùng nhiều từ trong tiêu đề càng giống; cần trùng ít nhất 2 từ (hoặc tất cả nếu tiêu đề ngắn)
+  const score = sql<number>`(${sql.join(words.map((w) => sql`(case when ${L.slug} like ${`%${w}%`} then 1 else 0 end)`), sql` + `)})`;
+  const rows = await db.select({ price: L.price, score }).from(L)
+    .where(and(eq(L.category, category), inArray(L.status, ['active', 'sold']), sql`${score} >= ${Math.min(2, words.length)}`, sql`${L.price} > 0`))
+    .orderBy(sql`${score} desc`).limit(20);
+  if (!rows.length) return void res.json(null);
+  const best = Number(rows[0]!.score);
+  const prices = rows.filter((r) => Number(r.score) >= best - 1).map((r) => r.price).sort((a, b) => a - b);
+  const mid = prices.length >> 1;
+  const out: PriceSuggestion = {
+    count: prices.length, low: prices[0]!, high: prices.at(-1)!,
+    median: prices.length % 2 ? prices[mid]! : Math.round((prices[mid - 1]! + prices[mid]!) / 2),
+  };
+  res.json(out);
 });
 
 async function loadListing(id: string) {
@@ -82,9 +155,9 @@ listingsRouter.get('/:id', optionalAuth, async (req, res) => {
   const viewerId = req.user?.id;
   if (l.status === 'hidden' && l.sellerId !== viewerId) throw notFound('Tin đăng đã bị ẩn');
   if (viewerId !== l.sellerId) await db.update(L).set({ views: sql`${L.views} + 1` }).where(eq(L.id, l.id));
-  const [images, seller, [fav], [stats]] = await Promise.all([
+  const [images, seller, [fav], [stats], agreedPrice] = await Promise.all([
     db.select({ url: LI.url }).from(LI).where(eq(LI.listingId, l.id)).orderBy(asc(LI.position)),
-    getPublicUser(l.sellerId),
+    getPublicUser(l.sellerId, viewerId),
     viewerId
       ? db.select({ x: sql<number>`1` }).from(F).where(and(eq(F.listingId, l.id), eq(F.userId, viewerId)))
       : Promise.resolve([]),
@@ -92,6 +165,7 @@ listingsRouter.get('/:id', optionalAuth, async (req, res) => {
       favs: sql<number>`(select count(*)::int from favorites f where f.listing_id = ${l.id})`,
       chats: sql<number>`(select count(*)::int from conversations c where c.listing_id = ${l.id})`,
     }).from(sql`(select 1) as one`),
+    viewerId && viewerId !== l.sellerId ? getAgreedPrice(db, l.id, viewerId) : null,
   ]);
   const detail: ListingDetail = {
     id: l.id, slug: l.slug, title: l.title, price: l.price, negotiable: l.negotiable, category: l.category,
@@ -100,7 +174,7 @@ listingsRouter.get('/:id', optionalAuth, async (req, res) => {
     images: images.map((i) => i.url), image: images[0]?.url ?? null, imageCount: images.length,
     views: l.views + (viewerId !== l.sellerId ? 1 : 0), createdAt: iso(l.createdAt), updatedAt: iso(l.updatedAt),
     expiresAt: iso(l.expiresAt), isFavorite: Boolean(fav), favoriteCount: Number(stats?.favs ?? 0),
-    chatCount: Number(stats?.chats ?? 0), seller, sellerName: seller.name,
+    chatCount: Number(stats?.chats ?? 0), seller, sellerName: seller.name, agreedPrice,
     location: l.lat != null && l.lng != null ? { lat: l.lat, lng: l.lng } : null,
   };
   res.json(detail);
@@ -132,6 +206,10 @@ listingsRouter.post('/', requireAuth, async (req, res) => {
     lat: loc?.lat ?? null, lng: loc?.lng ?? null,
   }).returning({ id: L.id, slug: L.slug });
   await writeImages(created!.id, input.images);
+  const followers = await db.select({ id: schema.follows.followerId }).from(schema.follows).where(eq(schema.follows.sellerId, user.id));
+  void notify(followers.map((f) => f.id), {
+    type: 'new_listing', title: `${user.name} vừa đăng tin mới`, body: `${input.title} · ${formatPrice(input.price)}`, link: `/tin/${created!.slug}-${created!.id}`,
+  });
   res.status(201).json(created);
 });
 
@@ -154,6 +232,12 @@ listingsRouter.put('/:id', requireAuth, async (req, res) => {
     lat: loc?.lat ?? null, lng: loc?.lng ?? null,
   }).where(eq(L.id, l.id));
   await writeImages(l.id, input.images);
+  if (input.price < l.price && l.status === 'active') {
+    const saved = await db.select({ id: F.userId }).from(F).where(eq(F.listingId, l.id));
+    void notify(saved.map((f) => f.id), {
+      type: 'price_drop', title: 'Tin bạn lưu vừa giảm giá', body: `${input.title}: ${formatPrice(l.price)} → ${formatPrice(input.price)}`, link: `/tin/${slugify(input.title)}-${l.id}`,
+    });
+  }
   res.json({ id: l.id, slug: slugify(input.title) });
 });
 
@@ -196,3 +280,9 @@ listingsRouter.delete('/:id/favorite', requireAuth, async (req, res) => {
   res.json({ isFavorite: false });
 });
 
+listingsRouter.post('/:id/report', requireAuth, async (req, res) => {
+  const l = await loadListing(param(req, 'id'));
+  const input = parse(reportInputSchema, req.body);
+  await db.insert(schema.reports).values({ listingId: l.id, reporterId: me(req).id, reason: input.reason, detail: input.detail ?? null }).onConflictDoNothing();
+  res.status(201).json({ ok: true });
+});

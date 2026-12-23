@@ -10,6 +10,7 @@ import { authRouter } from './routes/auth';
 import { conversationsRouter } from './routes/conversations';
 import { listingsRouter } from './routes/listings';
 import { geoRouter } from './routes/geo';
+import { notificationsRouter } from './routes/notifications';
 import { ordersRouter } from './routes/orders';
 import { paymentsRouter } from './routes/payments';
 import { uploadsRouter } from './routes/uploads';
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/api/users', usersRouter);
   app.use('/api/me', meRouter);
   app.use('/api/conversations', conversationsRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/orders', ordersRouter);
   app.use('/api/uploads', uploadsRouter);
   app.use('/api/payments', paymentsRouter);
