@@ -8,6 +8,7 @@ const subs = new Set<() => void>();
 const update = (next: Toast[]) => { items = next; subs.forEach((f) => f()); };
 
 export function toast(text: string, tone: Toast['tone'] = 'success') {
+  if (items.some((t) => t.text === text)) return;
   const id = nextId++;
   update([...items.slice(-2), { id, text, tone }]);
   setTimeout(() => update(items.filter((t) => t.id !== id)), 3200);

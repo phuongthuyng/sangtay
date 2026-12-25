@@ -3,6 +3,9 @@ import { resolveImageUrl, type ApiErrorBody } from '@sangtay/shared';
 export const API_URL: string =
   import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:4000`;
 
+/** Phát ra khi máy chủ từ chối phiên đang dùng (hết hạn, đổi mật khẩu ở nơi khác, bị khoá) */
+export const SESSION_ENDED = 'sangtay:session-ended';
+
 const TOKEN_KEY = 'sangtay.token';
 export const tokenStore = {
   get: () => sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY),
@@ -47,7 +50,10 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({ error: 'Có lỗi xảy ra' }))) as ApiErrorBody;
-    if (res.status === 401) tokenStore.set(null);
+    if (res.status === 401 && token && tokenStore.get() === token) {
+      tokenStore.set(null);
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: body.error }));
+    }
     throw new ApiError(res.status, body.error, body.details);
   }
   return res.json() as Promise<T>;

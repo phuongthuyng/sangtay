@@ -3,6 +3,8 @@ import { Fragment, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
+import { useTitle } from '@/lib/title';
+import { LoadError } from './LoadError';
 import { Spinner } from './ui';
 
 export function Breadcrumb({ items }: { items: { label: string; to?: string }[] }) {
@@ -38,14 +40,16 @@ export function Pagination({ page, totalPages, onChange }: { page: number; total
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading, token } = useAuth();
+  const { user, loading, token, error, retry } = useAuth();
   const loc = useLocation();
   if (token && loading) return <div className="flex justify-center py-24"><Spinner /></div>;
+  if (token && error) return <LoadError error={error} onRetry={retry} />;
   if (!user) return <Navigate to="/dang-nhap" replace state={{ from: loc.pathname + loc.search }} />;
   return <>{children}</>;
 }
 
 export function PageTitle({ children, sub, action }: { children: ReactNode; sub?: ReactNode; action?: ReactNode }) {
+  useTitle(Array.isArray(children) ? children.join('') : typeof children === 'string' && children);
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>

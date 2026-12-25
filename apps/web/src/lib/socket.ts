@@ -33,6 +33,10 @@ export function useRealtime(token: string | null) {
       void qc.invalidateQueries({ queryKey: ['conversations'] });
       void qc.invalidateQueries({ queryKey: ['unread'] });
     };
+    // mất mạng hoặc máy ngủ thì sự kiện trong lúc đó bị lỡ, nối lại xong phải tải lại
+    const onReconnect = () => {
+      for (const key of ['messages', 'conversations', 'unread', 'orders', 'notifications', 'me']) void qc.invalidateQueries({ queryKey: [key] });
+    };
     const onOrder = () => void qc.invalidateQueries({ queryKey: ['orders'] });
     const onNotification = () => {
       void qc.invalidateQueries({ queryKey: ['notifications'] });
@@ -44,6 +48,7 @@ export function useRealtime(token: string | null) {
       void qc.invalidateQueries({ queryKey: ['conversations'] });
       void qc.invalidateQueries({ queryKey: ['listing'] });
     };
+    s.io.on('reconnect', onReconnect);
     s.on('message:new', onMessage);
     s.on('notification:new', onNotification);
     s.on('offer:updated', onOffer);
@@ -51,6 +56,7 @@ export function useRealtime(token: string | null) {
     s.on('order:new', onOrder);
     s.on('order:updated', onOrder);
     return () => {
+      s.io.off('reconnect', onReconnect);
       s.off('message:new', onMessage);
       s.off('notification:new', onNotification);
       s.off('offer:updated', onOffer);

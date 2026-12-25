@@ -5,6 +5,8 @@ import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { MobileNav } from '@/components/MobileNav';
 import { RequireAuth } from '@/components/nav';
+import { RouteError } from '@/components/RouteError';
+import { SlowServerNotice } from '@/components/SlowServerNotice';
 import { Toaster } from '@/components/Toaster';
 import { Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -52,6 +54,7 @@ function Layout() {
       {!noFooter && <Footer />}
       <CompareBar />
       <MobileNav />
+      <SlowServerNotice />
       <Toaster />
       <ScrollRestoration />
     </div>
@@ -63,6 +66,7 @@ const authed = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
 export const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <RouteError />,
     children: [
       { path: '/', element: <Home /> },
       { path: '/tim-kiem', element: <Search /> },

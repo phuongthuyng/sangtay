@@ -1,10 +1,12 @@
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import * as Sentry from '@sentry/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { router } from './App';
+import { toastError } from './components/Toaster';
+import { ApiError } from './lib/api';
 import { AuthProvider } from './lib/auth';
 import { GOOGLE_CLIENT_ID } from './lib/meta';
 import './index.css';
@@ -19,8 +21,11 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   });
 }
 
+const isServerDown = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
+  queryCache: new QueryCache({ onError: (e) => { if (isServerDown(e)) toastError(e); } }),
+  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (count, e) => isServerDown(e) && count < 2 } },
 });
 
 const Google = ({ children }: { children: ReactNode }) =>
