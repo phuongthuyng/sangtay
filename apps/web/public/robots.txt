@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /chat
+Disallow: /don-hang
+Disallow: /thanh-toan/
+Disallow: /quan-tri
+Disallow: /vi
