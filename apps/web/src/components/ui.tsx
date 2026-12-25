@@ -1,6 +1,6 @@
 import { ChevronDown, Loader2, Star, X } from 'lucide-react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import { img } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
@@ -172,10 +172,24 @@ export function Modal({ title, onClose, children, className }: { title: string; 
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', h); document.body.style.overflow = ''; };
   }, [onClose]);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    if (!panel.current?.contains(opener)) panel.current?.focus();
+    return () => opener?.focus?.();
+  }, []);
+  const keepFocus = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return;
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select, textarea')].filter((x) => x.offsetParent);
+    const edge = e.shiftKey ? items[0] : items.at(-1);
+    if (document.activeElement !== edge && !(e.shiftKey && document.activeElement === panel.current)) return;
+    e.preventDefault();
+    (e.shiftKey ? items.at(-1) : items[0])?.focus();
+  };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title} onKeyDown={keepFocus}>
       <div className="absolute inset-0 bg-black/45" onClick={onClose} />
-      <div className={cn('relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-xl bg-surface p-6 shadow-lg sm:rounded-xl', className)}>
+      <div ref={panel} tabIndex={-1} className={cn('relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-xl bg-surface p-6 shadow-lg outline-none sm:rounded-xl', className)}>
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 className="text-h3">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Đóng" className="flex size-9 items-center justify-center rounded-full hover:bg-subtle"><X className="size-5" /></button>
