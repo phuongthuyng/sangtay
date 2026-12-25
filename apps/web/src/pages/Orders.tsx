@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Media } from '@/components/Media';
 import { PageTitle } from '@/components/nav';
-import { CancelDialog, DisputeDialog, DisputeReplyDialog, ShipDialog } from '@/components/OrderDialogs';
+import { CancelDialog, DisputeDialog, DisputeReplyDialog, ReceiveDialog, ShipDialog } from '@/components/OrderDialogs';
 import { NextStep } from '@/components/OrderInfo';
 import { OrderSteps } from '@/components/OrderSteps';
 import { listingHref } from '@/components/ProductCard';
@@ -23,13 +23,13 @@ const TONE: Record<Order['status'], 'warning' | 'info' | 'brand-subtle' | 'succe
 export function OrderCard({ o }: { o: Order }) {
   const qc = useQueryClient();
   const nav = useNavigate();
-  const [dialog, setDialog] = useState<'review' | 'ship' | 'cancel' | 'dispute' | 'reply' | null>(null);
+  const [dialog, setDialog] = useState<'review' | 'receive' | 'ship' | 'cancel' | 'dispute' | 'reply' | null>(null);
   const close = () => setDialog(null);
   const cod = o.paymentMethod === 'cod';
   const meetup = o.deliveryMethod === 'meetup';
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) => api(`/orders/${o.id}/${path}`, { method: 'POST', body }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orders'] }); void qc.invalidateQueries({ queryKey: ['me'] }); },
+    onSuccess: () => void qc.invalidateQueries(),
   });
   const chat = useMutation({
     mutationFn: () => api<{ id: string }>(`/orders/${o.id}/chat`, { method: 'POST' }),
@@ -56,17 +56,18 @@ export function OrderCard({ o }: { o: Order }) {
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
         {o.role === 'buyer' && o.status === 'pending_payment' && <Link to={`/don-hang/${o.id}`}><Button size="sm">Thanh toán</Button></Link>}
         {o.role === 'seller' && o.status === 'paid' && <Button size="sm" loading={act.isPending} onClick={() => (meetup ? act.mutate({ path: 'ship' }) : setDialog('ship'))}>{meetup ? 'Đã giao cho người mua' : 'Xác nhận đã gửi hàng'}</Button>}
-        {o.role === 'buyer' && (o.status === 'shipping' || (o.status === 'paid' && meetup)) && <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: 'complete' })}>Đã nhận hàng</Button>}
+        {o.role === 'buyer' && (o.status === 'shipping' || (o.status === 'paid' && meetup)) && <Button size="sm" onClick={() => setDialog('receive')}>Đã nhận hàng</Button>}
         {(o.status === 'pending_payment' || o.status === 'paid') && <Button size="sm" variant="outline" onClick={() => setDialog('cancel')}>Huỷ đơn</Button>}
         {o.role === 'seller' && o.status === 'shipping' && cod && <Button size="sm" variant="outline" onClick={() => setDialog('cancel')}>Giao không thành công</Button>}
         {o.role === 'buyer' && o.status === 'shipping' && !cod && <Button size="sm" variant="outline" icon={<AlertTriangle className="size-4" />} onClick={() => setDialog('dispute')}>Báo vấn đề</Button>}
-        {o.role === 'buyer' && o.status === 'disputed' && <Button size="sm" variant="outline" loading={act.isPending} onClick={() => act.mutate({ path: 'dispute/withdraw' })}>Rút khiếu nại, đã nhận đúng hàng</Button>}
+        {o.role === 'buyer' && o.status === 'disputed' && <Button size="sm" variant="outline" onClick={() => setDialog('receive')}>Rút khiếu nại</Button>}
         {o.role === 'seller' && o.status === 'disputed' && o.dispute?.status === 'open' && <Button size="sm" onClick={() => setDialog('reply')}>Trả lời khiếu nại</Button>}
         {o.status === 'completed' && !o.reviewed && <Button size="sm" icon={<Star className="size-4" />} onClick={() => setDialog('review')}>Đánh giá</Button>}
         <Button size="sm" variant="outline" loading={chat.isPending} icon={<MessageCircle className="size-4" />} onClick={() => chat.mutate()}>{o.role === 'buyer' ? 'Nhắn người bán' : 'Nhắn người mua'}</Button>
       </div>
       {act.error && <p className="px-5 pb-3 text-caption text-danger-fg">{(act.error as Error).message}</p>}
       {dialog === 'review' && <ReviewDialog p={{ kind: 'order', id: o.id, title: o.listing.title, person: o.counterpart }} onClose={close} />}
+      {dialog === 'receive' && <ReceiveDialog o={o} onClose={close} />}
       {dialog === 'ship' && <ShipDialog o={o} onClose={close} />}
       {dialog === 'cancel' && <CancelDialog o={o} onClose={close} />}
       {dialog === 'dispute' && <DisputeDialog o={o} onClose={close} />}

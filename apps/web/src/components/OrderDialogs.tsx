@@ -36,6 +36,24 @@ export function ShipDialog({ o, onClose }: Props) {
   );
 }
 
+/** Bấm nhầm là tiền đã chuyển cho người bán, không lấy lại được nên phải hỏi lại */
+export function ReceiveDialog({ o, onClose }: Props) {
+  const disputed = o.status === 'disputed';
+  const send = useOrderAction(o, disputed ? 'dispute/withdraw' : 'complete', 'Đơn hàng đã hoàn tất', onClose);
+  return (
+    <Modal title={disputed ? 'Rút khiếu nại?' : 'Bạn đã nhận đúng hàng?'} onClose={onClose}>
+      <p className="text-fg-2">{o.paymentMethod === 'cod'
+        ? 'Đơn sẽ hoàn tất. Chỉ xác nhận khi bạn đã kiểm tra hàng và trả tiền cho người bán.'
+        : `${formatMoney(o.amount + o.shippingFee)} sẽ được chuyển cho ${o.counterpart.name} ngay. Sau bước này bạn không khiếu nại được nữa.`}</p>
+      <FormError error={send.error} />
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <Button size="lg" variant="outline" onClick={onClose}>Để sau</Button>
+        <Button size="lg" loading={send.isPending} onClick={() => send.mutate({})}>{disputed ? 'Rút khiếu nại' : 'Đã nhận đúng'}</Button>
+      </div>
+    </Modal>
+  );
+}
+
 const CANCEL_REASONS = {
   buyer: ['Đổi ý, không mua nữa', 'Tìm được món khác phù hợp hơn', 'Người bán không phản hồi', 'Đặt nhầm thông tin'],
   seller: ['Hàng đã bán cho người khác', 'Hàng bị hỏng', 'Không liên lạc được người mua', 'Không gửi được tới địa chỉ này'],
