@@ -2,6 +2,7 @@ import { CATEGORIES, CONDITIONS, PROVINCES, PROVINCE_NAMES, SORTS, categoryBySlu
 import { ChevronDown, LayoutGrid, List, MapPin, Plus, SearchX, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { LoadError } from '@/components/LoadError';
 import { Breadcrumb, Pagination } from '@/components/nav';
 import { ProductCard, ProductGridSkeleton } from '@/components/ProductCard';
 import { SaveSearchButton } from '@/components/SaveSearchButton';
@@ -9,6 +10,7 @@ import { Button, Chip, EmptyState, Radio, Select, Toggle } from '@/components/ui
 import { cn } from '@/lib/cn';
 import { usePosition } from '@/lib/geo';
 import { useFacets, useSearch } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 
 type Patch = Record<string, string | undefined>;
 
@@ -155,7 +157,7 @@ export default function Search() {
   const [drawer, setDrawer] = useState(false);
   const page = Number(params.get('page') ?? 1);
   const query = Object.fromEntries(params.entries());
-  const { data, isLoading, isFetching } = useSearch({ ...query, pageSize: '12' });
+  const { data, isLoading, isFetching, error, refetch } = useSearch({ ...query, pageSize: '12' });
   const { page: _page, sort: _sort, ...facetQuery } = query;
   const facets = useFacets(facetQuery).data;
 
@@ -181,6 +183,7 @@ export default function Search() {
 
   const cat = categoryBySlug(params.get('category') ?? '');
   const province = params.get('province');
+  useTitle([q ? `Tìm “${q}”` : cat?.name ?? 'Tất cả tin đăng', province].filter(Boolean).join(' tại '));
   const district = params.get('district');
   const minP = params.get('minPrice');
   const maxP = params.get('maxPrice');
@@ -247,7 +250,7 @@ export default function Search() {
             </div>
           )}
           <div className={cn('transition-opacity', isFetching && !isLoading && 'opacity-60')}>
-            {isLoading ? <ProductGridSkeleton count={8} /> : !data?.items.length ? (
+            {isLoading ? <ProductGridSkeleton count={8} /> : error && !data ? <LoadError error={error} onRetry={() => void refetch()} /> : !data?.items.length ? (
               <div className="rounded-lg border border-line bg-surface">
                 <EmptyState icon={<SearchX className="size-7" />} title="Không tìm thấy tin phù hợp" desc="Thử bỏ bớt bộ lọc, đổi từ khoá (có thể gõ không dấu) hoặc mở rộng khu vực." action={<Button variant="outline" onClick={() => setParams({})}>Xoá bộ lọc</Button>} />
               </div>

@@ -6,6 +6,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { MeetupBar, MeetupBubble, MeetupDialog } from '@/components/Meetup';
+import { LoadError } from '@/components/LoadError';
 import { Media } from '@/components/Media';
 import { listingHref } from '@/components/ProductCard';
 import { ReportDialog } from '@/components/ReportDialog';
@@ -17,6 +18,7 @@ import { cn } from '@/lib/cn';
 import { usePosition } from '@/lib/geo';
 import { useConversations, useMessages, useToggleBlock } from '@/lib/queries';
 import { getSocket } from '@/lib/socket';
+import { useTitle } from '@/lib/title';
 
 const QUICK = {
   buyer: ['Sản phẩm còn không ạ?', 'Bớt chút được không ạ?', 'Mình xem hàng ở đâu được?', 'Gửi mình thêm ảnh thật nhé'],
@@ -312,11 +314,13 @@ function Thread({ conv }: { conv: Conversation }) {
 
 export default function Chat() {
   const { id } = useParams();
-  const { data, isLoading } = useConversations();
+  const { data, isLoading, isFetching, error, refetch } = useConversations();
+  const nav = useNavigate();
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'all' | 'buyer' | 'seller'>('all');
   const list = (data ?? []).filter((c) => (tab === 'all' || c.role === tab) && (c.other.name + c.listing.title).toLowerCase().includes(q.toLowerCase()));
   const current = data?.find((c) => c.id === id);
+  useTitle(current ? `Chat với ${current.other.name}` : 'Tin nhắn');
 
   return (
     <div className="md:container-page md:py-6">
@@ -340,7 +344,9 @@ export default function Chat() {
           </div>
         </div>
         <div className={cn('min-h-0', !id && 'hidden md:block')}>
-          {current ? <Thread key={current.id} conv={current} /> : (
+          {current ? <Thread key={current.id} conv={current} /> : id && isFetching ? <div className="flex h-full items-center justify-center"><Spinner /></div> : error && !data ? <LoadError error={error} onRetry={() => void refetch()} /> : id ? (
+            <EmptyState icon={<MessageCircle className="size-7" />} title="Không tìm thấy cuộc trò chuyện" action={<Button variant="outline" onClick={() => nav('/chat')}>Xem tất cả tin nhắn</Button>} />
+          ) : (
             <EmptyState icon={<MessageCircle className="size-7" />} title="Chọn một cuộc trò chuyện" desc="Nhắn tin với người bán để hỏi thêm thông tin, thương lượng giá và hẹn xem hàng." />
           )}
         </div>

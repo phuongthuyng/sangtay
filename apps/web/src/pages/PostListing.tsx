@@ -5,18 +5,21 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Camera, Check, Eye, Info, Loader2, Send, Sparkles, Star, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { listingHref } from '@/components/ProductCard';
+import { LoadError } from '@/components/LoadError';
 import { LocationPicker } from '@/components/LocationPicker';
 import { toast } from '@/components/Toaster';
-import { Button, Card, Chip, Field, Input, Modal, Select, Textarea, Toggle } from '@/components/ui';
+import { Button, Card, Chip, Field, Input, Modal, Select, Spinner, Textarea, Toggle } from '@/components/ui';
 import { api, ApiError, img } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { clearDraft, readDraft, saveDraft, type ListingForm } from '@/lib/draft';
 import { useListing, usePriceSuggestion } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 import { useDebounced } from '@/lib/useDebounced';
+import { NotFound } from './Static';
 
 const empty = (province?: string | null, district?: string | null): ListingForm => ({
   title: '', description: '', price: '', negotiable: true, category: '', condition: '', province: province ?? 'TP.HCM',
@@ -115,15 +118,22 @@ function Preview({ f, onClose }: { f: ListingForm; onClose: () => void }) {
   );
 }
 
+/** Đổi từ sửa tin sang đăng tin mới phải bắt đầu lại với form trống */
 export default function PostListing() {
   const { id } = useParams();
+  return <Editor key={id ?? 'new'} id={id} />;
+}
+
+function Editor({ id }: { id?: string }) {
   const editing = Boolean(id);
+  const [params] = useSearchParams();
+  useTitle(editing ? 'Sửa tin đăng' : 'Đăng tin mới');
   const existing = useListing(id);
   const { user } = useAuth();
   const nav = useNavigate();
   const qc = useQueryClient();
   const [draft] = useState(() => (editing ? null : readDraft(user!.id)));
-  const [f, setF] = useState<ListingForm>(() => draft?.form ?? empty(user?.province, user?.district));
+  const [f, setF] = useState<ListingForm>(() => draft?.form ?? { ...empty(user?.province, user?.district), category: categoryBySlug(params.get('category') ?? '')?.slug ?? '' });
   const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null);
   const [pickingCategory, setPickingCategory] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -132,9 +142,12 @@ export default function PostListing() {
   const fileRef = useRef<HTMLInputElement>(null);
   const touched = useRef(false);
 
+  const loaded = useRef(false);
   useEffect(() => {
     const l: ListingDetail | undefined = existing.data;
-    if (l) setF({ title: l.title, description: l.description, price: String(l.price), negotiable: l.negotiable, category: l.category, condition: l.condition, province: l.province, district: l.district, allowShipping: l.allowShipping, attributes: l.attributes, images: l.images, lat: l.location?.lat ?? null, lng: l.location?.lng ?? null });
+    if (!l || loaded.current) return;
+    loaded.current = true;
+    setF({ title: l.title, description: l.description, price: String(l.price), negotiable: l.negotiable, category: l.category, condition: l.condition, province: l.province, district: l.district, allowShipping: l.allowShipping, attributes: l.attributes, images: l.images, lat: l.location?.lat ?? null, lng: l.location?.lng ?? null });
   }, [existing.data]);
 
   useEffect(() => {
@@ -201,6 +214,9 @@ export default function PostListing() {
   const done = [
     Boolean(f.category), f.images.length > 0, f.title.trim().length >= 8 && Boolean(f.condition) && f.description.trim().length >= 20, f.price !== '', Boolean(f.province && f.district),
   ];
+
+  if (editing && !existing.data) return existing.error ? <LoadError error={existing.error} onRetry={() => void existing.refetch()} /> : <div className="flex justify-center py-24"><Spinner /></div>;
+  if (existing.data && existing.data.seller.id !== user!.id) return <NotFound />;
 
   return (
     <div className="container-page pt-6">

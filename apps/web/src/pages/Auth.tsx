@@ -9,6 +9,7 @@ import { Button, Field, Input } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
+import { useTitle } from '@/lib/title';
 
 const TILES = ['dien-thoai', 'xe-may', 'noi-that', 'laptop'].map((slug) => CATEGORIES.find((c) => c.slug === slug)!);
 const PERKS = [
@@ -20,6 +21,7 @@ const PERKS = [
 export default function Auth({ mode: initial = 'login' }: { mode?: 'login' | 'register' }) {
   const [mode, setMode] = useState(initial);
   const { login, register, user } = useAuth();
+  useTitle(mode === 'login' ? 'Đăng nhập' : 'Đăng ký');
   const nav = useNavigate();
   const loc = useLocation();
   const from = (loc.state as { from?: string } | null)?.from ?? '/';

@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CompareButton } from '@/components/CompareBar';
+import { LoadError } from '@/components/LoadError';
 import { ListingMap } from '@/components/ListingMap';
 import { Media } from '@/components/Media';
 import { Breadcrumb } from '@/components/nav';
@@ -17,11 +18,12 @@ import { SoldDialog } from '@/components/SoldDialog';
 import { ReportDialog } from '@/components/ReportDialog';
 import { toast, toastError } from '@/components/Toaster';
 import { Avatar, Badge, Button, Card, EmptyState, SectionHeader, Skeleton, Stars } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { recentListings } from '@/lib/local';
 import { useListing, useSimilar, useToggleFavorite, useToggleFollow } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 
 export const idFromSlug = (s?: string) => s?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)?.[0];
 const QUICK = ['Sản phẩm còn không ạ?', 'Có bảo hành không?', 'Có thương lượng không?', 'Xem hàng ở đâu?', 'Có giao hàng không?'];
@@ -63,10 +65,15 @@ function Gallery({ images, category, title, priority }: { images: string[]; cate
   );
 }
 
+/** Mở tin tương tự vẫn là trang này: đổi key để ảnh đang xem và số điện thoại của tin trước không sót lại */
 export default function ListingDetail() {
-  const { slugId } = useParams();
-  const id = idFromSlug(slugId);
-  const { data: l, isLoading, error } = useListing(id);
+  const id = idFromSlug(useParams().slugId);
+  return <Detail key={id} id={id} />;
+}
+
+function Detail({ id }: { id?: string }) {
+  const { data: l, isLoading, error, refetch } = useListing(id);
+  useTitle(l && `${l.title} - ${formatPrice(l.price)}`);
   const similar = useSimilar(id);
   const { user } = useAuth();
   const nav = useNavigate();
@@ -82,11 +89,13 @@ export default function ListingDetail() {
   const startChat = useMutation({
     mutationFn: ({ message }: { message?: string; offer?: boolean }) => api<Conversation>('/conversations', { body: { listingId: id, message } }),
     onSuccess: (c, { offer }) => { void qc.invalidateQueries({ queryKey: ['conversations'] }); nav(`/chat/${c.id}`, { state: { offer } }); },
+    onError: toastError,
   });
   const requireLogin = (fn: () => void) => (user ? fn() : nav('/dang-nhap', { state: { from: location.pathname } }));
 
   if (isLoading) return <div className="container-page grid gap-6 py-6 lg:grid-cols-[1fr_380px]"><Skeleton className="aspect-[4/3]" /><Skeleton className="h-96" /></div>;
-  if (error || !l) return <div className="container-page"><EmptyState icon={<AlertTriangle className="size-7" />} title="Tin đăng không tồn tại" desc="Tin có thể đã bị xoá hoặc ẩn bởi người bán." action={<Button onClick={() => nav('/')}>Về trang chủ</Button>} /></div>;
+  if (error && !(error instanceof ApiError && error.status === 404)) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (!l) return <div className="container-page"><EmptyState icon={<AlertTriangle className="size-7" />} title="Tin đăng không tồn tại" desc="Tin có thể đã bị xoá hoặc ẩn bởi người bán." action={<Button onClick={() => nav('/')}>Về trang chủ</Button>} /></div>;
 
   const share = async () => {
     if (navigator.share) return void navigator.share({ title: l.title, url: location.href }).catch(() => undefined);
@@ -96,6 +105,8 @@ export default function ListingDetail() {
   const cat = categoryBySlug(l.category);
   const buyPrice = l.agreedPrice ?? l.price;
   const isOwner = user?.id === l.seller.id;
+  const expired = l.status === 'active' && new Date(l.expiresAt) < new Date();
+  const onSale = l.status === 'active' && !expired;
   const specs: [string, string][] = [['Tình trạng', conditionLabel(l.condition)], ...Object.entries(l.attributes)];
   const years = Math.max(1, Math.round((Date.now() - new Date(l.seller.joinedAt).getTime()) / (365 * 864e5)));
   const online = Date.now() - new Date(l.seller.lastActiveAt).getTime() < 15 * 60_000;
@@ -108,6 +119,7 @@ export default function ListingDetail() {
           <Card className="p-3"><Gallery images={l.images} category={l.category} title={l.title} priority={l.isPriority} /></Card>
           <Card className="space-y-6 p-6">
             <div className="space-y-3">
+              {expired && <Badge>Đã hết hạn</Badge>}
               {l.status !== 'active' && <Badge tone={l.status === 'sold' ? 'danger' : l.status === 'reserved' ? 'warning' : 'neutral'}>{LISTING_STATUS_LABEL[l.status]}</Badge>}
               <h1 className="text-h1">{l.title}</h1>
               <div className="flex flex-wrap items-center gap-3">
@@ -123,7 +135,7 @@ export default function ListingDetail() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button variant="outline" size="sm" icon={<Heart className={cn('size-4', l.isFavorite && 'fill-danger text-danger')} />} onClick={() => requireLogin(() => fav.mutate({ id: l.id, on: !l.isFavorite }))}>{l.isFavorite ? 'Đã lưu' : 'Lưu tin'}</Button>
                 <Button variant="outline" size="sm" icon={<Share2 className="size-4" />} onClick={() => void share()}>Chia sẻ</Button>
-                {!isOwner && l.status === 'active' && <CompareButton listing={l} />}
+                {!isOwner && onSale && <CompareButton listing={l} />}
                 {!isOwner && <Button variant="outline" size="sm" icon={<Flag className="size-4" />} onClick={() => requireLogin(() => setReporting(true))}>Báo cáo tin</Button>}
               </div>
             </div>
@@ -151,7 +163,7 @@ export default function ListingDetail() {
               <div><p className="font-semibold text-warning-fg">Lưu ý an toàn</p><p className="text-fg-2">Không đặt cọc, chuyển khoản trước khi xem hàng. Kiểm tra kỹ sản phẩm trước khi thanh toán. Báo cáo ngay nếu thấy dấu hiệu lừa đảo.</p></div>
             </div>
           </Card>
-          <Questions listingId={l.id} isOwner={isOwner} open={l.status === 'active'} viewerId={user?.id} requireLogin={requireLogin} />
+          <Questions listingId={l.id} isOwner={isOwner} open={onSale} viewerId={user?.id} requireLogin={requireLogin} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-32 lg:self-start">
@@ -159,11 +171,11 @@ export default function ListingDetail() {
             <Card className="space-y-3 p-5">
               <p className="text-h4">Đây là tin của bạn</p>
               <p className="text-body-s text-fg-2">{l.favoriteCount} người đã lưu · {l.chatCount} cuộc trò chuyện</p>
-              <Button block icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa tin</Button>
+              {(l.status === 'active' || l.status === 'hidden') && <Button block icon={<Pencil className="size-4" />} onClick={() => nav(`/dang-tin/${l.id}`)}>Sửa tin</Button>}
               {l.status === 'active' && <Button block variant="outline" onClick={() => setSelling(true)}>Đánh dấu đã bán</Button>}
               <Button block variant="ghost" onClick={() => nav('/quan-ly-tin')}>Quản lý tin</Button>
             </Card>
-          ) : l.allowShipping && l.status === 'active' ? (
+          ) : l.allowShipping && onSale ? (
             <Card className="space-y-3 p-5">
               <p className="flex items-center gap-2 text-label-m text-success-fg"><ShieldCheck className="size-5" /> Mua qua Sang Tay – Thanh toán đảm bảo</p>
               <ul className="space-y-1.5 text-body-s text-fg-2">
@@ -181,7 +193,7 @@ export default function ListingDetail() {
               <Avatar name={l.seller.name} src={l.seller.avatarUrl} size="lg" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-label-l">{l.seller.name}{l.seller.verified && <BadgeCheck className="size-4 text-link" />}</p>
-                <p className="flex items-center gap-1.5 text-caption text-fg-2"><Stars value={l.seller.ratingAvg} size={12} /> {l.seller.ratingAvg || '—'} ({l.seller.ratingCount} đánh giá)</p>
+                <p className="flex items-center gap-1.5 text-caption text-fg-2"><Stars value={l.seller.ratingAvg} size={12} /> {l.seller.ratingAvg ? l.seller.ratingAvg.toLocaleString('vi-VN') : '—'} ({l.seller.ratingCount} đánh giá)</p>
                 <p className={cn('text-caption', online ? 'text-success-fg' : 'text-fg-3')}>{online ? '● Đang hoạt động' : `Hoạt động ${timeAgo(l.seller.lastActiveAt).toLowerCase()}`}</p>
               </div>
             </Link>
@@ -193,7 +205,7 @@ export default function ListingDetail() {
             {!isOwner && (
               <>
                 <Button block size="lg" icon={<MessageCircle className="size-5" />} loading={startChat.isPending} onClick={() => requireLogin(() => startChat.mutate({}))}>Chat với người bán</Button>
-                {l.negotiable && l.status === 'active' && <Button block size="lg" variant="secondary" icon={<HandCoins className="size-5" />} onClick={() => requireLogin(() => startChat.mutate({ offer: true }))}>Trả giá</Button>}
+                {l.negotiable && l.price > 0 && onSale && <Button block size="lg" variant="secondary" icon={<HandCoins className="size-5" />} onClick={() => requireLogin(() => startChat.mutate({ offer: true }))}>Trả giá</Button>}
                 {l.seller.showPhone && (phone.data
                   ? <a href={`tel:${phone.data.phone}`} className="flex h-12 items-center justify-center gap-2 rounded-md border border-line-strong text-label-l text-fg-brand"><Phone className="size-5" />{formatPhone(phone.data.phone)}</a>
                   : <Button block size="lg" variant="outline" icon={<Phone className="size-5" />} loading={phone.isPending} onClick={() => requireLogin(() => phone.mutate(l.seller.id))}>Hiện số {l.seller.phoneMasked}</Button>)}
@@ -205,7 +217,7 @@ export default function ListingDetail() {
             )}
           </Card>
 
-          {!isOwner && l.status === 'active' && (
+          {!isOwner && onSale && (
             <Card className="p-5">
               <p className="mb-3 text-label-m">Hỏi nhanh người bán</p>
               <div className="flex flex-wrap gap-2">
@@ -229,7 +241,7 @@ export default function ListingDetail() {
       {selling && <SoldDialog id={l.id} onClose={() => setSelling(false)} />}
       {reporting && <ReportDialog id={l.id} onClose={() => setReporting(false)} />}
       {/* Thanh hành động cố định trên mobile */}
-      {!isOwner && l.status === 'active' && (
+      {!isOwner && onSale && (
         <div className="fixed inset-x-0 bottom-16 z-30 flex gap-2 border-t border-line bg-surface p-3 md:hidden">
           <Button variant="outline" className="flex-1" icon={<MessageCircle className="size-4" />} onClick={() => requireLogin(() => startChat.mutate({}))}>Chat</Button>
           {l.allowShipping && <Button className="flex-[2]" onClick={() => requireLogin(() => nav(`/thanh-toan/${l.id}`))}>Mua ngay</Button>}

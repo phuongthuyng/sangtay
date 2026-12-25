@@ -2,8 +2,10 @@ import { AlertTriangle, BadgeCheck, CreditCard, Eye, Handshake, MapPin, MessageC
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Card } from '@/components/ui';
+import { useTitle } from '@/lib/title';
 
 function Page({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  useTitle(title);
   return (
     <div className="container-page max-w-3xl py-10">
       <h1 className="text-display-l">{title}</h1>
@@ -39,7 +41,7 @@ export function Help() {
     ['Đăng tin có mất phí không?', 'Hoàn toàn miễn phí. Tin hiển thị 60 ngày, có thể gia hạn hoặc “Đẩy tin lên đầu” trong mục Quản lý tin.'],
     ['Làm sao để bán nhanh hơn?', 'Chụp ít nhất 3 ảnh rõ nét, tiêu đề có hãng & model, mô tả trung thực, giá hợp lý và trả lời chat nhanh.'],
     ['“Mua qua Sang Tay” hoạt động thế nào?', 'Người mua thanh toán qua VNPay, chuyển khoản VietQR hoặc COD. Người bán gửi hàng, người mua xác nhận đã nhận thì tiền mới về ví người bán.'],
-    ['Tôi bị lừa đảo thì phải làm gì?', 'Báo cáo tin, chụp lại lịch sử chat và liên hệ hotro@sangtay.vn. Với đơn qua Sang Tay, bấm Huỷ đơn trước khi xác nhận nhận hàng.'],
+    ['Tôi bị lừa đảo thì phải làm gì?', 'Báo cáo tin, chụp lại lịch sử chat và liên hệ hotro@sangtay.vn. Với đơn qua Sang Tay, bấm “Báo vấn đề” trong đơn hàng trước khi xác nhận đã nhận hàng, tiền sẽ tiếp tục được giữ.'],
   ];
   return (
     <Page title="Trung tâm trợ giúp" sub="Câu hỏi thường gặp khi mua bán trên Sang Tay.">

@@ -5,13 +5,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Lock, MapPin, ShieldCheck, Tag, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { LoadError } from '@/components/LoadError';
 import { Media } from '@/components/Media';
-import { Button, Card, Field, Input, Radio, Spinner, Textarea } from '@/components/ui';
+import { listingHref } from '@/components/ProductCard';
+import { Button, Card, EmptyState, Field, Input, Radio, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useFeatures } from '@/lib/meta';
 import { useListing, useOrders, useVouchers } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 
 const LOGO: Record<PaymentMethod, { text: string; className: string }> = {
   vnpay: { text: 'VN', className: 'bg-[#0055a5]' },
@@ -76,11 +79,13 @@ export default function Checkout() {
   const { user } = useAuth();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const { data: l, isLoading } = useListing(listingId);
+  const { data: l, error: loadError, refetch } = useListing(listingId);
+  useTitle('Thanh toán');
   const lastOrder = useOrders('buyer').data?.find((o) => o.deliveryMethod === 'shipping');
   const features = useFeatures();
   const available = (m: PaymentMethod) => m === 'cod' || m === 'wallet' || !features || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
-  const [method, setMethod] = useState<PaymentMethod>('vnpay');
+  const [chosen, setMethod] = useState<PaymentMethod | null>(null);
+  const method = chosen ?? (['vnpay', 'bank', 'cod'] as const).find(available)!;
   const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
   const [voucher, setVoucher] = useState('');
   const [edited, setEdited] = useState<{ shippingName?: string; shippingPhone?: string; shippingAddress?: string }>({});
@@ -117,7 +122,10 @@ export default function Checkout() {
     onError: (e) => setErrors(e instanceof ApiError ? { form: e.message, ...e.details } : { form: 'Có lỗi xảy ra' }),
   });
 
-  if (isLoading || !l) return <div className="flex justify-center py-24"><Spinner /></div>;
+  if (loadError && !l) return <LoadError error={loadError} onRetry={() => void refetch()} />;
+  if (!l) return <div className="flex justify-center py-24"><Spinner /></div>;
+  const blocked = l.seller.id === user?.id ? 'Đây là tin của bạn' : l.status !== 'active' || new Date(l.expiresAt) < new Date() ? 'Món này vừa được bán hoặc không còn hiển thị' : !l.allowShipping ? 'Người bán chỉ bán trực tiếp, chưa nhận đơn qua Sang Tay' : '';
+  if (blocked && !order.isSuccess) return <EmptyState icon={<Lock className="size-7" />} title="Không đặt mua được" desc={blocked} action={<Button onClick={() => nav(listingHref(l))}>Xem tin đăng</Button>} />;
   const amount = l.agreedPrice ?? l.price;
   const shippingFee = meetup ? 0 : SHIPPING_FEE;
   const fee = serviceFee(amount, method);

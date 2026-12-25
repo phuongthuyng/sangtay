@@ -1,6 +1,7 @@
 import type { PendingReview } from '@sangtay/shared';
 import { Star } from 'lucide-react';
 import { useState } from 'react';
+import { LoadError } from '@/components/LoadError';
 import { PageTitle } from '@/components/nav';
 import { ReviewDialog } from '@/components/ReviewDialog';
 import { ReviewCard } from '@/components/ReviewCard';
@@ -9,11 +10,12 @@ import { cn } from '@/lib/cn';
 import { useMyReviews, usePendingReviews } from '@/lib/queries';
 
 export default function MyReviews() {
-  const { data, isLoading } = useMyReviews();
+  const { data, error, refetch } = useMyReviews();
   const pending = usePendingReviews().data ?? [];
   const [writing, setWriting] = useState<PendingReview | null>(null);
   const [tab, setTab] = useState<'received' | 'given'>('received');
-  if (isLoading || !data) return <div className="flex justify-center py-12"><Spinner /></div>;
+  if (error && !data) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (!data) return <div className="flex justify-center py-12"><Spinner /></div>;
   const { received, given } = data;
   const avg = received.length ? received.reduce((s, r) => s + r.rating, 0) / received.length : 0;
   return (

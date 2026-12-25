@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { clearDraft, readDraft, type Draft } from '@/lib/draft';
 import { useMyListings, useMyStats, type MyListing } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 
 const TABS = [['active', 'Đang hiển thị'], ['reserved', 'Đang giao dịch'], ['expired', 'Hết hạn'], ['sold', 'Đã bán'], ['hidden', 'Đã ẩn'], ['draft', 'Tin nháp']] as const;
 type Tab = (typeof TABS)[number][0];
@@ -109,6 +110,7 @@ function DraftRow({ draft, onDelete }: { draft: Draft; onDelete: () => void }) {
 }
 
 export default function MyListings() {
+  useTitle('Quản lý tin đăng');
   const { user } = useAuth();
   const qc = useQueryClient();
   const nav = useNavigate();

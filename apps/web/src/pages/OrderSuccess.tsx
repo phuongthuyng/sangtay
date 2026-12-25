@@ -1,16 +1,20 @@
 import { PAYMENT_METHODS, formatPrice } from '@sangtay/shared';
 import { Check } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
+import { LoadError } from '@/components/LoadError';
 import { Media } from '@/components/Media';
 import { OrderSteps } from '@/components/OrderSteps';
 import { Button, Spinner } from '@/components/ui';
 import { useOrder } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 
 export default function OrderSuccess() {
   const { id } = useParams();
-  const { data: o, isLoading } = useOrder(id);
+  const { data: o, error, refetch } = useOrder(id);
+  useTitle(o && `Đơn ${o.code}`);
   const nav = useNavigate();
-  if (isLoading || !o) return <div className="flex justify-center py-24"><Spinner /></div>;
+  if (error && !o) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (!o) return <div className="flex justify-center py-24"><Spinner /></div>;
   const meetup = o.deliveryMethod === 'meetup';
   const unpaid = o.status === 'pending_payment';
   const message = unpaid ? 'Thanh toán trong 30 phút để giữ sản phẩm.'

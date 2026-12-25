@@ -3,15 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Ban, CalendarDays, Flag, MapPin, Star, Store, UserCheck, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { LoadError } from '@/components/LoadError';
 import { ProductGrid, ProductGridSkeleton } from '@/components/ProductCard';
 import { ReportDialog } from '@/components/ReportDialog';
 import { ReviewCard } from '@/components/ReviewCard';
 import { toast } from '@/components/Toaster';
 import { Avatar, Badge, Button, Card, EmptyState, Skeleton, Stars } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useReviews, useToggleBlock, useToggleFollow, useUser } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 import type { ListingCard, Paginated } from '@sangtay/shared';
 
 export default function SellerProfile() {
@@ -26,7 +28,9 @@ export default function SellerProfile() {
   const [reporting, setReporting] = useState(false);
   const block = useToggleBlock();
   const u = user.data;
+  useTitle(u?.name);
   if (user.isLoading) return <div className="container-page py-6"><Skeleton className="h-48" /></div>;
+  if (user.error && !(user.error instanceof ApiError && user.error.status === 404)) return <LoadError error={user.error} onRetry={() => void user.refetch()} />;
   if (!u) return <div className="container-page"><EmptyState icon={<Store className="size-7" />} title="Không tìm thấy người dùng" /></div>;
   return (
     <div className="container-page py-6">
@@ -37,9 +41,9 @@ export default function SellerProfile() {
           <Avatar name={u.name} src={u.avatarUrl} size="xl" className="-mt-10 shrink-0 ring-4 ring-surface" />
           <div className="flex-1 space-y-1 sm:pt-4">
             <h1 className="flex items-center gap-2 text-h2">{u.name}{u.verified && <BadgeCheck className="size-5 text-link" aria-label="Đã xác thực" />}{u.isShop && <Badge tone="brand-subtle">Cửa hàng</Badge>}</h1>
-            <p className="flex items-center gap-2 text-body-s text-fg-2"><Stars value={u.ratingAvg} /> {u.ratingAvg || '—'} · {u.ratingCount} đánh giá</p>
+            <p className="flex items-center gap-2 text-body-s text-fg-2"><Stars value={u.ratingAvg} /> {u.ratingAvg ? u.ratingAvg.toLocaleString('vi-VN') : '—'} · {u.ratingCount} đánh giá</p>
             <p className="flex flex-wrap gap-x-4 text-caption text-fg-3">
-              {u.province && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{u.district}, {u.province}</span>}
+              {u.province && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{[u.district, u.province].filter(Boolean).join(', ')}</span>}
               <span className="flex items-center gap-1"><CalendarDays className="size-3.5" />Tham gia {formatDate(u.joinedAt)}</span>
               <span>Hoạt động {timeAgo(u.lastActiveAt).toLowerCase()}</span>
             </p>

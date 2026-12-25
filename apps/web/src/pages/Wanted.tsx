@@ -10,6 +10,7 @@ import { WantedCard } from '@/components/WantedCard';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useWanted } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 
 function WantedDialog({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ function WantedDialog({ onClose }: { onClose: () => void }) {
 
 export default function Wanted() {
   const { user } = useAuth();
+  useTitle('Cần mua');
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const [posting, setPosting] = useState(false);

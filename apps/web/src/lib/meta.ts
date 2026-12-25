@@ -2,7 +2,7 @@ import type { AppFeatures } from '@sangtay/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
-const NONE: AppFeatures = { vnpay: false, vietqr: false, google: false, email: false, goong: false, demoPayments: true };
+const NONE: AppFeatures = { vnpay: false, vietqr: false, google: false, email: true, goong: false, demoPayments: true };
 
 /** Các tích hợp đang bật trên server (VNPay, VietQR, Google…) để ẩn/hiện tuỳ chọn tương ứng */
 export function useFeatures(): AppFeatures {

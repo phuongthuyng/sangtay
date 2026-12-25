@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, Banknote, Lock, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { LoadError } from '@/components/LoadError';
 import { PageTitle } from '@/components/nav';
 import { toast } from '@/components/Toaster';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Spinner } from '@/components/ui';
@@ -66,9 +67,10 @@ function Transaction({ t }: { t: WalletTransaction }) {
 }
 
 export default function WalletPage() {
-  const { data: w, isLoading } = useWallet();
+  const { data: w, error, refetch } = useWallet();
   const [withdrawing, setWithdrawing] = useState(false);
-  if (isLoading || !w) return <div className="flex justify-center py-12"><Spinner /></div>;
+  if (error && !w) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (!w) return <div className="flex justify-center py-12"><Spinner /></div>;
   return (
     <>
       <PageTitle sub="Tiền bán hàng, tiền hoàn và các lần rút">Ví Sang Tay</PageTitle>

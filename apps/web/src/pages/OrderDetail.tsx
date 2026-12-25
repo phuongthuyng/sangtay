@@ -1,14 +1,17 @@
-import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, type BankTransferInfo, type Order } from '@sangtay/shared';
+import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, formatTime, type BankTransferInfo, type Order } from '@sangtay/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Copy, CreditCard, Loader2, QrCode, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams, useParams } from 'react-router';
+import { LoadError } from '@/components/LoadError';
 import { DisputeCard, Timeline } from '@/components/OrderInfo';
 import { Breadcrumb } from '@/components/nav';
+import { toastError } from '@/components/Toaster';
 import { Button, Card, Spinner } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useFeatures } from '@/lib/meta';
 import { useOrder } from '@/lib/queries';
+import { useTitle } from '@/lib/title';
 import { OrderCard } from './Orders';
 
 function CopyRow({ label, value }: { label: string; value: string }) {
@@ -49,7 +52,8 @@ export default function OrderDetail() {
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
   const features = useFeatures();
-  const { data: o, isLoading } = useOrder(id);
+  const { data: o, error, refetch } = useOrder(id);
+  useTitle(o && `Đơn ${o.code}`);
   const waiting = o?.status === 'pending_payment' && o.role === 'buyer';
 
   // Chờ thanh toán: hỏi lại trạng thái mỗi 5 giây (IPN VNPay / webhook ngân hàng cập nhật phía server)
@@ -66,9 +70,11 @@ export default function OrderDetail() {
   const demoPay = useMutation({
     mutationFn: () => api<Order>(`/orders/${id}/pay`, { method: 'POST' }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orders'] }); },
+    onError: toastError,
   });
 
-  if (isLoading || !o) return <div className="flex justify-center py-24"><Spinner /></div>;
+  if (error && !o) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (!o) return <div className="flex justify-center py-24"><Spinner /></div>;
   const result = params.get('payment');
   const method = PAYMENT_METHODS.find((m) => m.value === o.paymentMethod);
 
@@ -92,7 +98,7 @@ export default function OrderDetail() {
             <h1 className="text-h2">Thanh toán đơn {o.code}</h1>
             <span className="text-price-m text-price">{formatPrice(o.total)}</span>
           </div>
-          <p className="flex items-center gap-2 text-caption text-fg-3"><AlertTriangle className="size-4 text-warning" />Đơn tự huỷ nếu chưa thanh toán sau 30 phút kể từ lúc đặt ({formatDate(o.createdAt)}).</p>
+          <p className="flex items-center gap-2 text-caption text-fg-3"><AlertTriangle className="size-4 text-warning" />{o.deadlineAt && `Đơn tự huỷ nếu chưa thanh toán trước ${formatTime(o.deadlineAt)} ${formatDate(o.deadlineAt)}.`}</p>
           {o.paymentMethod === 'vnpay' && (
             <div className="space-y-3">
               <p className="text-body-s text-fg-2">Bạn sẽ được chuyển sang cổng VNPay để thanh toán bằng thẻ ATM nội địa, thẻ quốc tế hoặc QR ngân hàng.</p>

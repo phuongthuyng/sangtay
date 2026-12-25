@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { BannerCarousel } from '@/components/BannerCarousel';
 import { Budgets, CategoryTiles, Deals, Featured, HowItWorks, MoreLink, Sellers } from '@/components/HomeSections';
+import { LoadError } from '@/components/LoadError';
 import { ProductGrid, ProductGridSkeleton, ProductRow } from '@/components/ProductCard';
 import { Button, Chip, EmptyState, SectionHeader } from '@/components/ui';
 import { WantedCard } from '@/components/WantedCard';
@@ -63,7 +64,7 @@ export default function Home() {
           </label>
           {quickFilters.map((f) => <Chip key={f.key} selected={filter.key === f.key} onClick={() => setFilter(f)}>{f.label}</Chip>)}
         </div>
-        {feed.isLoading ? <ProductGridSkeleton /> : feedItems.length > 0 ? (
+        {feed.isLoading ? <ProductGridSkeleton /> : feed.error && !feed.data ? <LoadError error={feed.error} onRetry={() => { void feed.refetch(); void home.refetch(); }} /> : feedItems.length > 0 ? (
           <>
             <ProductGrid items={feedItems} />
             {(feed.data?.total ?? 0) > feedItems.length && <div className="mt-6 flex justify-center"><Button variant="outline" size="lg" onClick={() => nav(allHref)}>Xem thêm tin đăng</Button></div>}
