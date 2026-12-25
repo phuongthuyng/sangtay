@@ -314,7 +314,8 @@ listingsRouter.post('/:id/favorite', requireAuth, async (req, res) => {
 });
 
 listingsRouter.delete('/:id/favorite', requireAuth, async (req, res) => {
-  await db.delete(F).where(and(eq(F.userId, me(req).id), eq(F.listingId, param(req, 'id'))));
+  const l = await loadListing(param(req, 'id'));
+  await db.delete(F).where(and(eq(F.userId, me(req).id), eq(F.listingId, l.id)));
   res.json({ isFavorite: false });
 });
 

@@ -23,11 +23,11 @@ export const loginSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const profileUpdateSchema = z.object({
-  name: z.string().trim().min(2).max(60).optional(),
-  bio: z.string().trim().max(300).optional(),
-  province: z.string().optional(),
-  district: z.string().optional(),
-  avatarUrl: z.string().optional(),
+  name: z.string().trim().min(2, 'Tên tối thiểu 2 ký tự').max(60, 'Tên tối đa 60 ký tự').optional(),
+  bio: z.string().trim().max(300, 'Giới thiệu tối đa 300 ký tự').optional(),
+  province: z.string().max(60).optional(),
+  district: z.string().max(60).optional(),
+  avatarUrl: imageUrl.optional(),
   phone: phoneVN.optional(),
   isShop: z.boolean().optional(),
   showPhone: z.boolean().optional(),
@@ -41,11 +41,11 @@ export const listingInputSchema = z.object({
   negotiable: z.boolean().default(false),
   category: z.enum(categorySlugs, 'Chọn danh mục'),
   condition: z.enum(conditionValues, 'Chọn tình trạng'),
-  province: z.string().min(1, 'Chọn tỉnh/thành'),
-  district: z.string().min(1, 'Chọn quận/huyện'),
+  province: z.string().min(1, 'Chọn tỉnh/thành').max(60),
+  district: z.string().min(1, 'Chọn quận/huyện').max(60),
   allowShipping: z.boolean().default(false),
-  attributes: z.record(z.string(), z.string()).default({}),
-  images: z.array(z.string()).min(1, 'Thêm ít nhất 1 ảnh').max(12, 'Tối đa 12 ảnh'),
+  attributes: z.record(z.string().max(60), z.string().max(200)).refine((a) => Object.keys(a).length <= 30, 'Quá nhiều thông số').default({}),
+  images: z.array(imageUrl).min(1, 'Thêm ít nhất 1 ảnh').max(12, 'Tối đa 12 ảnh'),
   /** Vị trí gần đúng (ghim trên bản đồ hoặc GPS). Bỏ trống → lấy theo quận/huyện */
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
@@ -73,7 +73,7 @@ export const listingQuerySchema = z.object({
   shipping: z.coerce.boolean().optional(),
   /** Chỉ tin đang giảm giá */
   discount: z.coerce.boolean().optional(),
-  sellerId: z.string().optional(),
+  sellerId: z.uuid().optional(),
   /** Vị trí người xem → tính khoảng cách, lọc "gần bạn" */
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
@@ -188,7 +188,7 @@ export const adminDisputeSchema = z.object({ refund: z.boolean(), note: z.string
 export const adminApprovalSchema = z.object({ approve: z.boolean() });
 
 export const startConversationSchema = z.object({
-  listingId: z.string().min(1),
+  listingId: z.uuid('Tin đăng không tồn tại'),
   message: z.string().trim().max(2000).optional(),
 });
 
@@ -201,11 +201,11 @@ export const PAYMENT_METHODS = [
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]['value'];
 
 export const orderInputSchema = z.object({
-  listingId: z.string().min(1),
+  listingId: z.uuid('Tin đăng không tồn tại'),
   paymentMethod: z.enum(['vnpay', 'bank', 'cod', 'wallet'], 'Chọn phương thức thanh toán'),
-  shippingName: z.string().trim().min(2, 'Nhập họ tên người nhận'),
+  shippingName: z.string().trim().min(2, 'Nhập họ tên người nhận').max(80),
   shippingPhone: phoneVN,
-  shippingAddress: z.string().trim().min(8, 'Nhập địa chỉ nhận hàng'),
+  shippingAddress: z.string().trim().min(8, 'Nhập địa chỉ nhận hàng').max(250),
   note: z.string().trim().max(300).optional(),
   deliveryMethod: z.enum(['shipping', 'meetup']).optional(),
   voucherCode: z.string().trim().toUpperCase().max(30).optional(),

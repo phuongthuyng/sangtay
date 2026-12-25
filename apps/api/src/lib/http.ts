@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { MulterError } from 'multer';
 import { ZodError, type ZodType } from 'zod';
 
 export class HttpError extends Error {
@@ -26,7 +27,23 @@ function zodToHttp(err: ZodError) {
   return new HttpError(400, Object.values(details)[0] ?? 'Dữ liệu không hợp lệ', details);
 }
 
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+const UPLOAD_ERRORS: Partial<Record<string, HttpError>> = {
+  LIMIT_FILE_SIZE: new HttpError(413, 'Mỗi ảnh tối đa 10 MB'),
+  LIMIT_FILE_COUNT: badRequest('Tối đa 12 ảnh mỗi lần'),
+  LIMIT_UNEXPECTED_FILE: badRequest('Tối đa 12 ảnh mỗi lần'),
+};
+
+/** Lỗi do dữ liệu gửi lên mà multer và body-parser ném ra */
+function fromMiddleware(err: unknown): HttpError | null {
+  if (err instanceof MulterError) return UPLOAD_ERRORS[err.code] ?? badRequest('Không đọc được tệp tải lên');
+  const type = (err as { type?: string } | null)?.type;
+  if (type === 'entity.parse.failed') return badRequest('Dữ liệu gửi lên không đúng định dạng');
+  if (type === 'entity.too.large') return new HttpError(413, 'Dữ liệu gửi lên quá lớn');
+  return null;
+}
+
+export function errorHandler(raw: unknown, _req: Request, res: Response, _next: NextFunction) {
+  const err = fromMiddleware(raw) ?? raw;
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message, details: err.details });
     return;

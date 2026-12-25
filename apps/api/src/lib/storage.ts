@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { env } from '../env';
+import { badRequest } from './http';
 
 /**
  * Lưu ảnh người dùng tải lên.
@@ -56,7 +57,7 @@ export async function compressImage(input: Buffer, maxSize = 1600) {
 
 /** Nén + lưu một ảnh, trả về URL (tuyệt đối với Cloudinary, tương đối "/uploads/..." khi lưu đĩa) */
 export async function saveImage(input: Buffer, opts: { folder?: string; publicId?: string; maxSize?: number } = {}) {
-  const buf = await compressImage(input, opts.maxSize);
+  const buf = await compressImage(input, opts.maxSize).catch(() => { throw badRequest('Ảnh bị hỏng hoặc định dạng không hỗ trợ'); });
   if (cloud) return uploadToCloudinary(buf, { folder: `${env.cloudinaryFolder}/${opts.folder ?? 'listings'}`, publicId: opts.publicId });
   const month = new Date().toISOString().slice(0, 7);
   const dir = path.join(env.uploadsDir, month);
