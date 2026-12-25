@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {
-  changePasswordSchema, deleteAccountSchema, forgotPasswordSchema, googleLoginSchema, loginSchema, profileUpdateSchema, pushTokenSchema,
+  changePasswordSchema, deleteAccountSchema, forgotPasswordSchema, googleLoginSchema, loginSchema, profileUpdateSchema,
   registerSchema, resetPasswordSchema, type Me,
 } from '@sangtay/shared';
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
@@ -13,12 +13,11 @@ import { verifyGoogleIdToken } from '../lib/google';
 import { badRequest, HttpError, notFound, parse } from '../lib/http';
 import { mailTemplates, sendMail } from '../lib/mail';
 import { guardPassword } from '../lib/passwordGuard';
-import { removePushToken, savePushToken } from '../lib/push';
 import { iso } from '../lib/queries';
 import { clientIp, RateLimiter } from '../lib/rateLimit';
 import { disconnectUser } from '../realtime';
 
-const { users: U, passwordResets: PR, pushTokens: PT } = schema;
+const { users: U, passwordResets: PR } = schema;
 export const authRouter = Router();
 
 type UserRow = typeof U.$inferSelect;
@@ -43,7 +42,6 @@ const assertNotDemo = (u: UserRow) => {
 
 /** Đặt mật khẩu mới và đăng xuất mọi thiết bị khác */
 async function setPassword(tx: DB, userId: string, password: string) {
-  await tx.delete(PT).where(eq(PT.userId, userId));
   const [u] = await tx.update(U).set({ passwordHash: await hashPassword(password), tokenVersion: sql`${U.tokenVersion} + 1` }).where(eq(U.id, userId)).returning();
   return u!;
 }
@@ -172,15 +170,3 @@ authRouter.post('/change-password', requireAuth, async (req, res) => {
   res.json(session(updated));
 });
 
-/** Thiết bị mobile đăng ký / huỷ Expo push token */
-authRouter.post('/push-token', requireAuth, async (req, res) => {
-  const { token, platform } = parse(pushTokenSchema, req.body);
-  await savePushToken(me(req).id, token, platform);
-  res.json({ ok: true });
-});
-
-authRouter.delete('/push-token', requireAuth, async (req, res) => {
-  const { token } = parse(pushTokenSchema.pick({ token: true }), req.body);
-  await removePushToken(me(req).id, token);
-  res.json({ ok: true });
-});

@@ -9,16 +9,14 @@ hoặc chuyển sang chế độ dự phòng, nên bạn có thể deploy từng
 | Ảnh | **Cloudinary** (lưu + nén `f_auto,q_auto`) | Lưu trên đĩa server |
 | API + WebSocket | **Render** (Docker) | — |
 | Website | **Vercel** | — |
-| App Android | **Expo EAS Build** → file APK | — |
 | Thanh toán thẻ | **VNPay sandbox** | Ẩn lựa chọn VNPay (hoặc dùng nút mô phỏng) |
 | Chuyển khoản | **VietQR** + webhook **SePay/Casso** | Ẩn lựa chọn chuyển khoản |
-| Push | **Expo Notifications** (FCM) | Chỉ có thông báo realtime trong app |
 | Email | **Resend** | In email ra log |
-| Theo dõi lỗi | **Sentry** (API, web, app) | Không gửi |
+| Theo dõi lỗi | **Sentry** (API, web) | Không gửi |
 | Đăng nhập Google | **Google OAuth** | Ẩn nút Google |
 | Bản đồ | **Goong Maps** | Toạ độ trung tâm quận/huyện + bản đồ OpenStreetMap |
 
-Thứ tự khuyến nghị: Neon → Cloudinary → seed dữ liệu → Render → Vercel → các tích hợp còn lại → EAS.
+Thứ tự khuyến nghị: Neon → Cloudinary → seed dữ liệu → Render → Vercel → các tích hợp còn lại.
 
 ---
 
@@ -75,7 +73,7 @@ Nguồn & giấy phép ảnh: [`apps/api/seed-assets/CREDITS.md`](../apps/api/se
 4. Thẻ test (ngân hàng NCB): `9704198526191432198` · NGUYEN VAN A · 07/15 · OTP `123456`.
 
 Luồng: tạo đơn → `POST /api/orders/:id/vnpay` trả `payUrl` (ký HMAC-SHA512) → người dùng thanh toán → VNPay gọi **IPN** (nguồn sự thật, idempotent)
-và redirect về `/api/payments/vnpay/return/web|app` → web/app hiển thị kết quả. Đơn chưa thanh toán tự huỷ sau 30 phút; tiền về muộn được hoàn vào ví người mua.
+và redirect về `/api/payments/vnpay/return/web` → web hiển thị kết quả. Đơn chưa thanh toán tự huỷ sau 30 phút; tiền về muộn được hoàn vào ví người mua.
 
 ## 7. VietQR + đối soát tự động
 
@@ -86,7 +84,7 @@ và redirect về `/api/payments/vnpay/return/web|app` → web/app hiển thị 
    - Kiểu xác thực **API Key** → giá trị đặt vào `BANK_WEBHOOK_KEY` (header `Authorization: Apikey <key>`).
    API tìm mã `ST########` trong nội dung, kiểm tra đúng số tiền rồi chuyển đơn sang “đã thanh toán”.
 
-> Khi chưa cấu hình đủ VNPay **và** VietQR, web/app hiện nút **“Mô phỏng đã thanh toán”** để demo. Tắt hẳn: `DEMO_PAYMENTS=false`.
+> Khi chưa cấu hình đủ VNPay **và** VietQR, web hiện nút **“Mô phỏng đã thanh toán”** để demo. Tắt hẳn: `DEMO_PAYMENTS=false`.
 
 ## 8. Resend (email)
 
@@ -97,41 +95,20 @@ và redirect về `/api/payments/vnpay/return/web|app` → web/app hiển thị 
 
 ## 9. Sentry
 
-Tạo 3 project trong cùng organization: **Node/Express** (`SENTRY_DSN` trên Render), **React** (`VITE_SENTRY_DSN` trên Vercel),
-**React Native** (`EXPO_PUBLIC_SENTRY_DSN` khi build EAS). Muốn stacktrace app đọc được: thêm `SENTRY_AUTH_TOKEN` (secret trên EAS),
-`SENTRY_ORG`, `SENTRY_PROJECT` và đặt `SENTRY_DISABLE_AUTO_UPLOAD=false` trong `eas.json`.
+Tạo 2 project trong cùng organization: **Node/Express** (`SENTRY_DSN` trên Render) và **React** (`VITE_SENTRY_DSN` trên Vercel).
 
 ## 10. Google OAuth
 
-Google Cloud Console → APIs & Services → **OAuth consent screen** (External) → **Credentials**:
-1. **Web application**: Authorized JavaScript origins = `http://localhost:5173`, `https://<ten-du-an>.vercel.app`.
-   Client ID này dùng cho `VITE_GOOGLE_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` và `GOOGLE_CLIENT_IDS` (API).
-2. **Android**: package `vn.sangtay.app`, SHA-1 lấy bằng `npx eas-cli credentials -p android` (keystore do EAS quản lý).
-   Không cần đưa Android client ID vào code — Google chỉ dùng nó để xác minh app.
+Google Cloud Console → APIs & Services → **OAuth consent screen** (External) → **Credentials** → **Web application**:
+Authorized JavaScript origins = `http://localhost:5173`, `https://<ten-du-an>.vercel.app`.
+Client ID này dùng cho `VITE_GOOGLE_CLIENT_ID` (web) và `GOOGLE_CLIENT_IDS` (API).
 
 API xác minh ID token bằng `google-auth-library`, tự liên kết với tài khoản có cùng email (email đã xác minh), hoặc tạo tài khoản mới.
 
 ## 11. Goong Maps
 
 <https://account.goong.io> → tạo 2 key:
-- **API key** (REST: geocode, autocomplete, reverse) → `GOONG_API_KEY` trên Render (key không lộ ra trình duyệt, web/app gọi qua `/api/geo/*`).
+- **API key** (REST: geocode, autocomplete, reverse) → `GOONG_API_KEY` trên Render (key không lộ ra trình duyệt, web gọi qua `/api/geo/*`).
 - **Maptiles key** → `VITE_GOONG_MAPTILES_KEY` trên Vercel (bản đồ MapLibre ở trang chi tiết tin).
 
 Toạ độ tin đăng được làm tròn ~200 m trước khi lưu để không lộ địa chỉ chính xác. “Tin gần bạn” tính khoảng cách bằng công thức haversine ngay trong SQL.
-
-## 12. App Android (EAS Build → APK)
-
-```bash
-cd apps/mobile
-npx eas-cli@latest login
-npx eas-cli@latest init                    # tạo projectId → đặt EAS_PROJECT_ID
-npx eas-cli@latest env:create --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value <web client id> --environment preview
-npx eas-cli@latest env:create --name EXPO_PUBLIC_SENTRY_DSN --value <dsn> --environment preview
-# Push Android cần Firebase: tạo app Android vn.sangtay.app trong Firebase → tải google-services.json
-npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview
-npx eas-cli@latest credentials -p android   # upload FCM V1 service account key (cho Expo push)
-npx eas-cli@latest build -p android --profile preview
-```
-
-`EXPO_PUBLIC_API_URL` đặt sẵn trong `eas.json` (sửa nếu URL Render của bạn khác). Profile `preview` trong [`apps/mobile/eas.json`](../apps/mobile/eas.json) tạo file **.apk** cài trực tiếp (gửi link tải kèm CV).
-Đăng nhập Google, push và Sentry là module native nên **không chạy trong Expo Go**, chỉ chạy trong bản build EAS.

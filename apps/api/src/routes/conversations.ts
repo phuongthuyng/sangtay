@@ -112,7 +112,7 @@ conversationsRouter.post('/:id/offers', async (req, res) => {
   const msg = await sendMessage(c.id, userId, `Trả giá ${formatPrice(amount)}`, { type: 'offer', offerAmount: amount, offerStatus: 'pending' });
   emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
   void notify([c.buyerId === userId ? c.sellerId : c.buyerId], {
-    type: 'offer', title: `${me(req).name} trả giá ${formatPrice(amount)}`, body: l.title, link: `/chat/${c.id}`, data: { conversationId: c.id },
+    type: 'offer', title: `${me(req).name} trả giá ${formatPrice(amount)}`, body: l.title, link: `/chat/${c.id}`,
   });
   res.status(201).json(msg);
 });
@@ -132,7 +132,7 @@ conversationsRouter.post('/:id/offers/:messageId/respond', async (req, res) => {
   emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
   void notify([m.senderId], {
     type: 'offer', title: `${me(req).name} ${accept ? 'đồng ý' : 'từ chối'} giá ${formatPrice(m.offerAmount)}`,
-    body: l?.title ?? '', link: `/chat/${c.id}`, data: { conversationId: c.id },
+    body: l?.title ?? '', link: `/chat/${c.id}`,
   });
   res.json(toMessage(m));
 });
@@ -150,7 +150,7 @@ conversationsRouter.post('/:id/meetups', async (req, res) => {
   const msg = await sendMessage(c.id, user.id, `Hẹn xem hàng ${formatDateTime(at)} tại ${input.place}`, { type: 'meetup', meetupAt: at, meetupPlace: input.place, meetupStatus: 'pending' });
   emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
   void notify([c.buyerId === user.id ? c.sellerId : c.buyerId], {
-    type: 'meetup', title: `${user.name} hẹn xem hàng ${formatDateTime(at)}`, body: `${l.title} · ${input.place}`, link: `/chat/${c.id}`, data: { conversationId: c.id },
+    type: 'meetup', title: `${user.name} hẹn xem hàng ${formatDateTime(at)}`, body: `${l.title} · ${input.place}`, link: `/chat/${c.id}`,
   });
   res.status(201).json(msg);
 });
@@ -172,7 +172,7 @@ conversationsRouter.post('/:id/meetups/:messageId', async (req, res) => {
   if (!m) throw new HttpError(409, 'Lịch hẹn này không còn hiệu lực');
   emitToUsers([c.buyerId, c.sellerId], 'offer:updated', { conversationId: c.id });
   void notify([c.buyerId === user.id ? c.sellerId : c.buyerId], {
-    type: 'meetup', title: `${user.name} ${MEETUP_DONE[action]}`, body: `${formatDateTime(m.meetupAt!)} · ${m.meetupPlace}`, link: `/chat/${c.id}`, data: { conversationId: c.id },
+    type: 'meetup', title: `${user.name} ${MEETUP_DONE[action]}`, body: `${formatDateTime(m.meetupAt!)} · ${m.meetupPlace}`, link: `/chat/${c.id}`,
   });
   res.json(toMessage(m));
 });

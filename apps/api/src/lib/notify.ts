@@ -4,22 +4,20 @@ import { db, schema } from '../db';
 import { env } from '../env';
 import { emitToUsers } from '../realtime';
 import { mailTemplates, sendMail } from './mail';
-import { sendPush } from './push';
 
 /**
- * Một chỗ duy nhất phát thông báo cho mọi sự kiện: Socket.IO (đang mở app/web) + push (app mobile) + email (đơn hàng).
+ * Một chỗ duy nhất phát thông báo cho mọi sự kiện: trung tâm thông báo + Socket.IO + email (đơn hàng).
  * Không chờ: lỗi gửi thông báo không được làm hỏng request chính.
  */
 const { users: U, orders: O, listings: L, favorites: F } = schema;
 
-/** Lưu vào trung tâm thông báo, báo realtime cho web/app đang mở và gửi push */
-export async function notify(userIds: string[], n: { type: AppNotification['type']; title: string; body: string; link: string; data?: Record<string, string> }) {
+/** Lưu vào trung tâm thông báo và báo realtime cho web đang mở */
+export async function notify(userIds: string[], n: { type: AppNotification['type']; title: string; body: string; link: string }) {
   const ids = [...new Set(userIds)];
   if (!ids.length) return;
   try {
     await db.insert(schema.notifications).values(ids.map((userId) => ({ userId, type: n.type, title: n.title, body: n.body, link: n.link })));
     emitToUsers(ids, 'notification:new', { type: n.type });
-    void sendPush(ids, { title: n.title, body: n.body, data: { type: n.type, ...n.data } });
   } catch (e) {
     console.error('notify lỗi', e);
   }
@@ -30,14 +28,6 @@ export async function notifySold(listingId: string, buyerId?: string) {
   const [l] = await db.select({ title: L.title, category: L.category }).from(L).where(eq(L.id, listingId));
   const saved = await db.select({ id: F.userId }).from(F).where(eq(F.listingId, listingId));
   if (l) await notify(saved.map((f) => f.id).filter((id) => id !== buyerId), { type: 'listing', title: 'Món bạn lưu đã được bán', body: `${l.title}. Xem các tin tương tự`, link: `/tim-kiem?category=${l.category}` });
-}
-
-export function notifyNewMessage(p: { to: string; fromName: string; body: string; conversationId: string; listingTitle: string }) {
-  void sendPush([p.to], {
-    title: p.fromName,
-    body: p.body.length > 120 ? `${p.body.slice(0, 117)}…` : p.body,
-    data: { type: 'message', conversationId: p.conversationId, listingTitle: p.listingTitle },
-  });
 }
 
 type OrderEvent = 'new' | 'paid' | 'shipped' | 'completed' | 'cancelled' | 'disputed' | 'dispute_rejected' | 'refunded';
@@ -62,7 +52,7 @@ export async function notifyOrder(orderId: string, event: OrderEvent, actorId?: 
     let targets = copy.to === 'buyer' ? [o.o.buyerId] : copy.to === 'seller' ? [o.o.sellerId] : [o.o.buyerId, o.o.sellerId];
     if (actorId && copy.to === 'both') targets = targets.filter((id) => id !== actorId);
     emitToUsers([o.o.buyerId, o.o.sellerId], event === 'new' ? 'order:new' : 'order:updated', { id: orderId });
-    void notify(targets, { type: 'order', title: copy.headline, body: copy.detail(o.title, cod), link: `/don-hang/${orderId}`, data: { orderId } });
+    void notify(targets, { type: 'order', title: copy.headline, body: copy.detail(o.title, cod), link: `/don-hang/${orderId}` });
     const users = await db.select({ id: U.id, name: U.name, email: U.email }).from(U).where(inArray(U.id, targets));
     for (const u of users) {
       if (!u.email) continue;

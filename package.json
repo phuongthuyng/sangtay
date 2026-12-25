@@ -1,7 +1,7 @@
 {
   "name": "sangtay",
   "private": true,
-  "description": "Sang Tay — chợ đồ cũ của người Việt: web, mobile app và API trong một monorepo",
+  "description": "Sang Tay — chợ đồ cũ của người Việt: web và API trong một monorepo",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
@@ -10,10 +10,9 @@
     "dev": "pnpm --parallel --filter @sangtay/api --filter @sangtay/web dev",
     "dev:api": "pnpm --filter @sangtay/api dev",
     "dev:web": "pnpm --filter @sangtay/web dev",
-    "dev:mobile": "pnpm --filter @sangtay/mobile start",
     "db:migrate": "pnpm --filter @sangtay/api db:migrate",
     "db:seed": "pnpm --filter @sangtay/api db:seed",
-    "build": "pnpm -r --filter !@sangtay/mobile build",
+    "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   },

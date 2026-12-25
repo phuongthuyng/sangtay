@@ -4,8 +4,7 @@ import { env } from '../env';
 export interface GoogleProfile { sub: string; email: string; emailVerified: boolean; name: string; picture: string | null }
 
 /**
- * Xác thực Google ID token (Google Identity Services trên web, expo-auth-session trên mobile).
- * Chấp nhận nhiều client ID (web/android/ios) vì mỗi nền tảng có một client ID riêng.
+ * Xác thực Google ID token do Google Identity Services trên web gửi lên.
  */
 const client = new OAuth2Client();
 

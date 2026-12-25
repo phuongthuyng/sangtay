@@ -1,9 +1,7 @@
 **/node_modules
 **/dist
-**/.expo
 apps/api/data
 apps/api/uploads/*
 !apps/api/uploads/.gitkeep
-apps/mobile
 apps/web
 .git

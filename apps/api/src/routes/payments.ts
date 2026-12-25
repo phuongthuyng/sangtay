@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import { db, schema } from '../db';
 import { env } from '../env';
 import { HttpError } from '../lib/http';
@@ -35,9 +35,9 @@ paymentsRouter.get('/vnpay/ipn', async (req, res) => {
 
 /**
  * Return URL: VNPay chuyển trình duyệt của người mua về đây. Kiểm tra chữ ký, ghi nhận thanh toán (phòng khi IPN
- * đến chậm — sandbox không gọi IPN về localhost), rồi chuyển tiếp về web hoặc mở lại app.
+ * đến chậm — sandbox không gọi IPN về localhost), rồi chuyển tiếp về web.
  */
-paymentsRouter.get(['/vnpay/return/web', '/vnpay/return/app/:to'], async (req: Request, res) => {
+paymentsRouter.get('/vnpay/return/web', async (req, res) => {
   const r = verifyVnpReturn(req.query);
   const o = r.valid ? await orderByCode(orderCodeFromTxnRef(r.txnRef)) : null;
   let ok = false;
@@ -50,10 +50,6 @@ paymentsRouter.get(['/vnpay/return/web', '/vnpay/return/app/:to'], async (req: R
   const status = ok ? 'success' : 'failed';
   const message = ok ? '' : !r.valid ? 'Chữ ký không hợp lệ' : (VNP_MESSAGES[r.responseCode] ?? 'Thanh toán chưa thành công');
   const qs = new URLSearchParams({ payment: status, ...(message ? { message } : {}), ...(o ? { orderId: o.id } : {}) });
-  const to = req.params.to ? Buffer.from(String(req.params.to), 'base64url').toString() : null;
-  if (to && /^(sangtay|exp|exps):\/\//.test(to)) {
-    return res.redirect(`${to}${to.includes('?') ? '&' : '?'}${qs}`);
-  }
   res.redirect(o ? `${env.webUrl}/don-hang/${o.id}?${qs}` : `${env.webUrl}/don-hang?${qs}`);
 });
 

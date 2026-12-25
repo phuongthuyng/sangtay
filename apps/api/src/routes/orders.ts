@@ -3,7 +3,6 @@ import {
 } from '@sangtay/shared';
 import { asc, eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
-import { z } from 'zod';
 import { db, schema } from '../db';
 import { env, features } from '../env';
 import { me, requireAuth } from '../lib/auth';
@@ -15,6 +14,7 @@ import { getAgreedPrice } from '../lib/offers';
 import {
   cancelOrder, completeOrder, createdOrder, getOrder, loadOrders, markOrderPaid, openDispute, replyDispute, shipOrder, withdrawDispute,
 } from '../lib/orders';
+import { clientIp } from '../lib/rateLimit';
 import { addReview } from '../lib/reviews';
 import { isOnSale } from '../lib/queries';
 import { bankTransferInfo } from '../lib/vietqr';
@@ -93,32 +93,17 @@ async function pendingOrder(req: Request) {
   return o;
 }
 
-const clientIp = (req: Request) =>
-  (String(req.headers['x-forwarded-for'] ?? '').split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1').replace('::ffff:', '');
-
-/**
- * Tạo link thanh toán VNPay. client=app: sau khi thanh toán VNPay quay về API rồi API mở lại app qua deep link
- * (returnTo, chỉ chấp nhận scheme của app hoặc Expo Go).
- */
-const vnpayStartSchema = z.object({
-  client: z.enum(['web', 'app']).default('web'),
-  returnTo: z.string().regex(/^(sangtay|exp|exps):\/\//, 'returnTo không hợp lệ').optional(),
-  bankCode: z.string().regex(/^[A-Z0-9]{2,20}$/).optional(),
-});
-
+/** Tạo link thanh toán VNPay */
 ordersRouter.post('/:id/vnpay', async (req, res) => {
   const o = await pendingOrder(req);
   if (o.paymentMethod !== 'vnpay') throw badRequest('Đơn này không thanh toán qua VNPay');
   if (!features().vnpay) throw new HttpError(503, 'VNPay chưa được cấu hình trên máy chủ');
-  const body = parse(vnpayStartSchema, req.body ?? {});
-  const suffix = body.client === 'app' ? `app/${Buffer.from(body.returnTo ?? `${env.appScheme}://`).toString('base64url')}` : 'web';
   const payUrl = buildPaymentUrl({
     txnRef: `${o.code}-${Date.now().toString().slice(-6)}`,
     amount: o.total,
     orderInfo: `Thanh toan don hang ${o.code}`,
-    returnUrl: `${env.publicUrl}/api/payments/vnpay/return/${suffix}`,
-    ipAddr: clientIp(req),
-    bankCode: body.bankCode,
+    returnUrl: `${env.publicUrl}/api/payments/vnpay/return/web`,
+    ipAddr: clientIp(req).replace('::ffff:', ''),
   });
   res.json({ payUrl });
 });

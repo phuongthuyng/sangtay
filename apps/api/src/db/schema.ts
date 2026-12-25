@@ -254,14 +254,6 @@ export const reviews = pgTable('reviews', {
   uniqueIndex('reviews_listing_reviewer_uq').on(t.listingId, t.reviewerId),
 ]);
 
-/** Expo push token của từng thiết bị đăng nhập */
-export const pushTokens = pgTable('push_tokens', {
-  token: text('token').primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  platform: text('platform').notNull().default('android'),
-  createdAt: createdAt(),
-}, (t) => [index('push_tokens_user_idx').on(t.userId)]);
-
 /** Yêu cầu đặt lại mật khẩu — chỉ lưu hash của token gửi qua email */
 export const passwordResets = pgTable('password_resets', {
   id: uuid('id').primaryKey().defaultRandom(),

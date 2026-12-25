@@ -1,7 +1,7 @@
 export interface Category {
   slug: string;
   name: string;
-  /** Tên icon Lucide (kebab-case), dùng chung cho web (lucide-react) và mobile (lucide-react-native) */
+  /** Tên icon Lucide (kebab-case) */
   icon: string;
   /** Cặp màu gradient cho ảnh minh hoạ khi tin chưa có ảnh */
   tint: [string, string];

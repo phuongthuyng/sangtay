@@ -4,7 +4,6 @@ import { createApp } from '../src/app';
 import { shipOrder } from '../src/lib/orders';
 import { setGoogleVerifier } from '../src/lib/google';
 import { sentMails } from '../src/lib/mail';
-import { sentPushes } from '../src/lib/push';
 import { verifyVnpReturn, vnpHash, vnpSignData } from '../src/lib/vnpay';
 import { seed } from '../src/seed/seed';
 
@@ -68,15 +67,12 @@ describe('Tin đăng', () => {
 });
 
 describe('Chat & mua hàng', () => {
-  it('nhắn tin cho người bán → có push cho người nhận', async () => {
+  it('nhắn tin cho người bán', async () => {
     const home = await request(app).get('/api/listings').query({ q: 'macbook air m2' });
     const listing = home.body.items[0];
-    sentPushes.length = 0;
     const conv = await request(app).post('/api/conversations').set('authorization', `Bearer ${otherToken}`).send({ listingId: listing.id, message: 'Còn máy không ạ?' });
     expect(conv.status).toBe(201);
     expect(conv.body.lastMessage.body).toBe('Còn máy không ạ?');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(sentPushes.some((p) => p.msg.body === 'Còn máy không ạ?' && p.msg.data?.type === 'message')).toBe(true);
   });
 
   it('thanh toán VNPay: tạo URL có chữ ký, Return URL hợp lệ → đơn đã thanh toán, giữ tiền đến khi nhận hàng', async () => {
@@ -184,12 +180,6 @@ describe('Tài khoản', () => {
     expect((await request(app).post('/api/auth/forgot-password').send({ email: 'khongco@x.vn' })).status).toBe(200);
   });
 
-  it('lưu Expo push token của thiết bị', async () => {
-    const bad = await request(app).post('/api/auth/push-token').set('authorization', `Bearer ${token}`).send({ token: 'abc' });
-    expect(bad.status).toBe(400);
-    const ok = await request(app).post('/api/auth/push-token').set('authorization', `Bearer ${token}`).send({ token: 'ExponentPushToken[abc123]', platform: 'android' });
-    expect(ok.status).toBe(200);
-  });
 });
 
 describe('Tin gần bạn', () => {

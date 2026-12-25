@@ -1,4 +1,3 @@
-import { Smartphone } from 'lucide-react';
 import { Link } from 'react-router';
 import { Logo } from './Logo';
 
@@ -11,13 +10,10 @@ const cols = [
 export function Footer() {
   return (
     <footer className="mt-16 bg-[#141925] text-[#b9c0ce]">
-      <div className="container-page grid grid-cols-2 gap-10 py-14 md:grid-cols-[1.5fr_repeat(3,1fr)_auto]">
+      <div className="container-page grid grid-cols-2 gap-10 py-14 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="col-span-2 space-y-4 md:col-span-1">
           <Logo dark size={40} />
           <p className="max-w-[300px] text-body-s">Chợ đồ cũ của người Việt. Mua bán nhanh, an toàn, gần bạn.</p>
-          <div className="flex gap-2.5" aria-hidden>
-            {['f', 'in', 'yt', 'tt'].map((s) => <span key={s} className="flex size-9 items-center justify-center rounded-full bg-white/10 text-label-s text-white">{s}</span>)}
-          </div>
         </div>
         {cols.map((c) => (
           <div key={c.title}>
@@ -27,17 +23,6 @@ export function Footer() {
             </ul>
           </div>
         ))}
-        <div>
-          <p className="mb-3 text-label-m text-white">Tải ứng dụng Sang Tay</p>
-          <div className="flex flex-col items-start gap-3">
-            {['App Store', 'Google Play'].map((s) => (
-              <span key={s} className="inline-flex items-center gap-2.5 rounded-md border border-white/20 px-4 py-2 text-white">
-                <Smartphone className="size-5" />
-                <span className="leading-tight"><span className="block text-caption text-[#8a94a8]">Sắp có trên</span><span className="text-label-m">{s}</span></span>
-              </span>
-            ))}
-          </div>
-        </div>
       </div>
       <div className="container-page">
         <div className="flex flex-col gap-2 border-t border-white/10 py-8 text-caption sm:flex-row sm:justify-between">

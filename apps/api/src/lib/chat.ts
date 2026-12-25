@@ -5,7 +5,6 @@ import { emitToUsers } from '../realtime';
 import { assertNotBlocked } from './blocks';
 import { assertNotDeleted } from './deleteAccount';
 import { forbidden, notFound } from './http';
-import { notifyNewMessage } from './notify';
 import { iso } from './queries';
 
 const { conversations: C, messages: M, listings: L, users: U } = schema;
@@ -43,9 +42,5 @@ export async function sendMessage(conversationId: string, senderId: string, body
   await db.update(C).set({ updatedAt: new Date() }).where(eq(C.id, conversationId));
   const msg = toMessage(m!);
   emitToUsers([c.buyerId, c.sellerId], 'message:new', msg);
-  const [info] = await db.select({ sender: U.name, title: L.title }).from(U).innerJoin(L, eq(L.id, c.listingId)).where(eq(U.id, senderId));
-  notifyNewMessage({
-    to: c.buyerId === senderId ? c.sellerId : c.buyerId, fromName: info?.sender ?? 'Tin nhắn mới', body, conversationId, listingTitle: info?.title ?? '',
-  });
   return msg;
 }

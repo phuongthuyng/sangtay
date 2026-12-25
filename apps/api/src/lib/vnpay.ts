@@ -25,7 +25,7 @@ export function vnpDate(d = new Date()) {
   return `${t.getUTCFullYear()}${p(t.getUTCMonth() + 1)}${p(t.getUTCDate())}${p(t.getUTCHours())}${p(t.getUTCMinutes())}${p(t.getUTCSeconds())}`;
 }
 
-export function buildPaymentUrl(o: { txnRef: string; amount: number; orderInfo: string; returnUrl: string; ipAddr: string; bankCode?: string }) {
+export function buildPaymentUrl(o: { txnRef: string; amount: number; orderInfo: string; returnUrl: string; ipAddr: string }) {
   const now = new Date();
   const params: VnpParams = {
     vnp_Version: '2.1.0',
@@ -42,7 +42,6 @@ export function buildPaymentUrl(o: { txnRef: string; amount: number; orderInfo: 
     vnp_CreateDate: vnpDate(now),
     vnp_ExpireDate: vnpDate(new Date(now.getTime() + 15 * 60_000)),
   };
-  if (o.bankCode) params.vnp_BankCode = o.bankCode;
   const data = vnpSignData(params);
   return `${env.vnpay.payUrl}?${data}&vnp_SecureHash=${vnpHash(data)}`;
 }

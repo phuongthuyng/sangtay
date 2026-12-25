@@ -14,15 +14,13 @@ export const env = {
   publicUrl: str(process.env.PUBLIC_API_URL) || `http://localhost:${process.env.PORT ?? 4000}`,
   /** URL website (Vercel) — dùng cho link trong email, redirect sau thanh toán */
   webUrl: str(process.env.WEB_URL) || 'http://localhost:5173',
-  /** Scheme deep link của app mobile */
-  appScheme: str(process.env.APP_SCHEME) || 'sangtay',
 
   /** Neon/Postgres. Bỏ trống → PGlite (Postgres nhúng) */
   databaseUrl: process.env.DATABASE_URL || '',
   /** Thư mục dữ liệu PGlite khi không có DATABASE_URL. "memory://" dùng cho test */
   pgliteDir: process.env.PGLITE_DIR || path.join(root, 'data', 'pglite'),
   jwtSecret: process.env.JWT_SECRET || 'dev-secret-sangtay',
-  corsOrigins: list(process.env.CORS_ORIGINS, 'http://localhost:5173,http://localhost:8081'),
+  corsOrigins: list(process.env.CORS_ORIGINS, 'http://localhost:5173'),
   uploadsDir: path.join(root, 'uploads'),
   seedAssetsDir: path.join(root, 'seed-assets'),
   migrationsDir: path.join(root, 'src', 'db', 'migrations'),
@@ -38,7 +36,7 @@ export const env = {
   /** Sentry DSN của API */
   sentryDsn: str(process.env.SENTRY_DSN),
 
-  /** Các OAuth client ID của Google được chấp nhận (web, android, ios), ngăn cách bằng dấu phẩy */
+  /** Các OAuth client ID của Google được chấp nhận, ngăn cách bằng dấu phẩy */
   googleClientIds: list(process.env.GOOGLE_CLIENT_IDS),
 
   /** VNPay sandbox: https://sandbox.vnpayment.vn/devreg */
@@ -60,9 +58,6 @@ export const env = {
 
   /** Goong REST API key (geocode, autocomplete) */
   goongApiKey: str(process.env.GOONG_API_KEY),
-
-  /** Expo push: access token (tuỳ chọn, khi bật "enhanced security" cho push) */
-  expoAccessToken: str(process.env.EXPO_ACCESS_TOKEN),
 
   /** Bật nút "Giả lập đã thanh toán". Mặc định bật khi chưa cấu hình VNPay/VietQR */
   demoPayments: process.env.DEMO_PAYMENTS ? process.env.DEMO_PAYMENTS === 'true' : undefined,

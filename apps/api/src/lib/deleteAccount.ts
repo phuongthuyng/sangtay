@@ -4,7 +4,7 @@ import { db, schema } from '../db';
 import { HttpError, notFound } from './http';
 
 const {
-  users: U, listings: L, orders: O, withdrawals: W, favorites: F, savedSearches: S, follows: FO, blocks: B, pushTokens: PT,
+  users: U, listings: L, orders: O, withdrawals: W, favorites: F, savedSearches: S, follows: FO, blocks: B,
   notifications: N, passwordResets: PR, wantedPosts: WP, conversations: C, messages: M,
 } = schema;
 
@@ -33,7 +33,6 @@ export async function deleteAccount(userId: string) {
     await tx.delete(S).where(eq(S.userId, userId));
     await tx.delete(FO).where(or(eq(FO.followerId, userId), eq(FO.sellerId, userId)));
     await tx.delete(B).where(or(eq(B.blockerId, userId), eq(B.blockedId, userId)));
-    await tx.delete(PT).where(eq(PT.userId, userId));
     await tx.delete(N).where(eq(N.userId, userId));
     await tx.delete(PR).where(eq(PR.userId, userId));
     await tx.delete(WP).where(eq(WP.userId, userId));

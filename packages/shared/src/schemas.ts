@@ -231,11 +231,6 @@ export const deleteAccountSchema = z.object({
   password: z.string().max(100).optional(),
 });
 
-export const pushTokenSchema = z.object({
-  token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/, 'Push token không hợp lệ'),
-  platform: z.enum(['ios', 'android', 'web']).default('android'),
-});
-
 export const reviewInputSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().trim().max(500).optional(),

@@ -16,7 +16,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Typecheck (shared, api, web, mobile)
+      - name: Typecheck (shared, api, web)
         run: pnpm typecheck
       - name: Test (shared + API với PGlite in-memory)
         run: pnpm test

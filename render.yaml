@@ -33,7 +33,7 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
-      - key: GOOGLE_CLIENT_IDS     # web client id (+ android/ios nếu có), cách nhau dấu phẩy
+      - key: GOOGLE_CLIENT_IDS     # OAuth client ID loại Web application
         sync: false
       - key: VNPAY_TMN_CODE
         sync: false
@@ -48,6 +48,4 @@ services:
       - key: BANK_WEBHOOK_KEY      # API key đặt trong SePay/Casso webhook
         sync: false
       - key: GOONG_API_KEY
-        sync: false
-      - key: EXPO_ACCESS_TOKEN     # tuỳ chọn, khi bật "enhanced push security"
         sync: false

@@ -71,6 +71,13 @@
       "when": 1798032322577,
       "tag": "0009_meetups",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798201546268,
+      "tag": "0010_drop_push_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -54,7 +54,7 @@ export function About() {
     <Page title="Về Sang Tay" sub="“Đồ sang tay” — món đồ cũ được trao sang chủ mới.">
       <Card className="space-y-3 p-6 text-body-l text-fg-2">
         <p>Sang Tay là dự án chợ đồ cũ dành cho người Việt: đăng tin miễn phí, chat realtime, thanh toán đảm bảo và giao hàng toàn quốc.</p>
-        <p>Dự án gồm website (React), ứng dụng di động (React Native/Expo) và API (Node.js, PostgreSQL) trong cùng một monorepo.</p>
+        <p>Dự án gồm website (React) và API (Node.js, PostgreSQL) trong cùng một monorepo.</p>
         <p className="flex items-center gap-2"><Handshake className="size-5 text-fg-brand" />Đây là bản demo phục vụ học tập/portfolio — dữ liệu và giao dịch đều là mô phỏng.</p>
       </Card>
     </Page>

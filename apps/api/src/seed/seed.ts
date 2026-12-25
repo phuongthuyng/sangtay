@@ -43,7 +43,7 @@ const jitter = (seedN: number) => ((Math.sin(seedN * 12.9898) * 43758.5453) % 1)
 
 export async function seed({ quiet = false } = {}) {
   await runMigrations();
-  await db.execute(sql`truncate table reports, notifications, follows, payment_events, password_resets, push_tokens, reviews, orders, messages, conversations, favorites, listing_images, listings, users restart identity cascade`);
+  await db.execute(sql`truncate table reports, notifications, follows, payment_events, password_resets, reviews, orders, messages, conversations, favorites, listing_images, listings, users restart identity cascade`);
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const userIds: Record<string, string> = {};
