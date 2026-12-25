@@ -15,7 +15,8 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     return true;
   }
   if (!env.resendApiKey) {
-    console.log(`📧 [email chưa gửi — thiếu RESEND_API_KEY] → ${mail.to}\n   ${mail.subject}\n   ${mail.text.replace(/\n/g, '\n   ')}`);
+    // log của máy chủ thật không được chứa liên kết đặt lại mật khẩu
+    console.log(env.isProd ? 'Email chưa gửi: thiếu RESEND_API_KEY' : `📧 [email chưa gửi — thiếu RESEND_API_KEY] → ${mail.to}\n   ${mail.subject}\n   ${mail.text.replace(/\n/g, '\n   ')}`);
     return false;
   }
   try {

@@ -80,7 +80,8 @@ authRouter.post('/login', async (req, res) => {
 
 /**
  * Đăng nhập bằng Google: client gửi ID token, server xác thực chữ ký với Google.
- * Tài khoản đã có cùng email (đã xác minh) → liên kết; chưa có → tạo mới (chưa có SĐT, bổ sung sau).
+ * Tài khoản đã có cùng email → liên kết; chưa có → tạo mới (chưa có SĐT, bổ sung sau).
+ * Email lúc đăng ký chưa được xác minh nên mật khẩu cũ có thể do người khác đặt trước: khi liên kết thì bỏ mật khẩu và các phiên đó.
  */
 authRouter.post('/google', async (req, res) => {
   const { idToken } = parse(googleLoginSchema, req.body);
@@ -89,7 +90,10 @@ authRouter.post('/google', async (req, res) => {
   if (!g.emailVerified) throw new HttpError(401, 'Email Google chưa được xác minh');
   let [u] = await db.select().from(U).where(or(eq(U.googleId, g.sub), eq(U.email, g.email))).limit(1);
   if (u && !u.googleId) {
-    [u] = await db.update(U).set({ googleId: g.sub, avatarUrl: u.avatarUrl ?? g.picture, verified: true }).where(eq(U.id, u.id)).returning();
+    [u] = await db.update(U).set({
+      googleId: g.sub, avatarUrl: u.avatarUrl ?? g.picture, verified: true, passwordHash: null, tokenVersion: sql`${U.tokenVersion} + 1`,
+    }).where(eq(U.id, u.id)).returning();
+    disconnectUser(u!.id);
   }
   if (!u) {
     [u] = await db.insert(U).values({ name: g.name, email: g.email, googleId: g.sub, avatarUrl: g.picture, verified: true }).returning();
