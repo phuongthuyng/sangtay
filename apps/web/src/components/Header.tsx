@@ -1,6 +1,6 @@
 import { CATEGORIES, formatPrice } from '@sangtay/shared';
 import {
-  Bell, ChevronDown, Clock, Heart, LayoutGrid, LogOut, Menu, MessageCircle, Moon, Package, PackageSearch, Plus, Search, Settings, ShieldCheck, Star, Store, Sun, User,
+  Bell, ChevronDown, Clock, Heart, LayoutGrid, LogOut, Menu, MessageCircle, Moon, Package, PackageSearch, Plus, Search, Settings, ShieldCheck, Star, Store, Sun, User, Wallet,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -168,14 +168,16 @@ function UserMenu() {
   const items = [
     { to: '/quan-ly-tin', label: 'Quản lý tin đăng', icon: Store },
     { to: '/don-hang', label: 'Đơn mua / bán', icon: Package },
+    { to: '/vi', label: 'Ví Sang Tay', icon: Wallet },
     { to: '/tin-da-luu', label: 'Đã lưu', icon: Heart },
     { to: '/danh-gia', label: 'Đánh giá của tôi', icon: Star },
     { to: `/nguoi-ban/${user.id}`, label: 'Trang cá nhân', icon: User },
     { to: '/tai-khoan', label: 'Cài đặt tài khoản', icon: Settings },
+    ...(user.role === 'admin' ? [{ to: '/quan-tri', label: 'Quản trị', icon: ShieldCheck }] : []),
   ];
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 rounded-full p-1 lg:pr-2 hover:bg-subtle">
+      <button type="button" aria-label="Menu tài khoản" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 rounded-full p-1 lg:pr-2 hover:bg-subtle">
         <Avatar name={user.name} src={user.avatarUrl} size="sm" />
         <span className="hidden max-w-28 truncate text-label-m lg:block">{user.name.split(' ').at(-1)}</span>
         <ChevronDown className="hidden size-4 text-fg-2 lg:block" />
