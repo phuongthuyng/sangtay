@@ -9,6 +9,7 @@ import { notify } from '../lib/notify';
 import { resolveDispute } from '../lib/orders';
 import { activeOnly, iso } from '../lib/queries';
 import { moveMoney } from '../lib/wallet';
+import { disconnectUser } from '../realtime';
 
 const { users: U, listings: L, listingImages: LI, orders: O, disputes: D, reports: R, withdrawals: W } = schema;
 export const adminRouter = Router();
@@ -83,6 +84,7 @@ adminRouter.post('/reports/:id', async (req, res) => {
     }
     if (action === 'ban') await tx.update(U).set({ bannedAt: new Date() }).where(eq(U.id, r.reportedUserId));
   });
+  if (action === 'ban') disconnectUser(r.reportedUserId);
   if (action === 'remove') {
     const [l] = await db.select({ title: L.title }).from(L).where(eq(L.id, r.listingId!));
     void notify([r.reportedUserId], { type: 'account', title: 'Tin đăng của bạn đã bị gỡ', body: `${l?.title}. Lý do: ${reason}`, link: '/quy-che' });

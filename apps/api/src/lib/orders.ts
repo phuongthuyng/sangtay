@@ -70,9 +70,9 @@ async function change<T>(
 const setOrder = (tx: DB, id: string, set: Partial<typeof O.$inferInsert>) =>
   tx.update(O).set({ ...set, updatedAt: new Date() }).where(eq(O.id, id));
 
-/** Chỉ đụng tới tin đang được giữ cho đơn này; tin người bán đã gỡ thì để nguyên */
+/** Chỉ đụng tới tin đang được giữ cho đơn này. Tin bị quản trị viên gỡ trong lúc có đơn thì không mở bán lại */
 const releaseListing = (tx: DB, listingId: string, status: 'active' | 'sold' | 'hidden') =>
-  tx.update(L).set({ status, updatedAt: new Date() }).where(and(eq(L.id, listingId), eq(L.status, 'reserved')));
+  tx.update(L).set({ status: status === 'active' ? sql`case when ${L.removedReason} is null then 'active' else 'hidden' end` : status, updatedAt: new Date() }).where(and(eq(L.id, listingId), eq(L.status, 'reserved')));
 
 async function finish(tx: DB, o: OrderRow, actor: Actor | null, note?: string) {
   await setOrder(tx, o.id, { status: 'completed', deadlineAt: null });
