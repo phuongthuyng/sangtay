@@ -1,171 +1,92 @@
-<p align="center">
-  <img src="apps/web/public/favicon.svg" width="72" alt="Sang Tay logo" />
-</p>
-
+<p align="center"><img src="apps/web/public/favicon.svg" width="64" alt="Sang Tay" /></p>
 <h1 align="center">Sang Tay</h1>
-<p align="center"><b>Chợ đồ cũ của người Việt</b> — đăng tin, chat realtime, tin gần bạn và mua bán an toàn qua VNPay / VietQR.<br/>Web (React) · REST + WebSocket API (Node.js / PostgreSQL)</p>
-
+<p align="center">Chợ đồ cũ: đăng tin, chat, trả giá và mua bán có giữ tiền hộ.</p>
 <p align="center">
-  <img src="docs/screenshots/web-home.jpg" width="820" alt="Trang chủ web" />
+  <a href="https://sangtay.me"><b>sangtay.me</b></a> ·
+  <a href="docs/demo/sang-tay.mp4"><b>Video demo (2 phút)</b></a>
+</p>
+<p align="center">
+  <a href="https://github.com/phuongthuyng/sang-tay/actions/workflows/ci.yml"><img src="https://github.com/phuongthuyng/sang-tay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
 </p>
 
-> **English summary** — *Sang Tay* (“changing hands”) is a full-stack second-hand marketplace built for the Vietnamese market.
-> It is a TypeScript monorepo with a **React 19 + Vite + Tailwind v4** web app and an **Express 5 + Drizzle ORM + PostgreSQL** API with JWT auth, image upload/processing, **Socket.IO** real-time chat,
-> an escrow-style checkout with **VNPay (sandbox)**, **VietQR** bank transfer with automatic reconciliation via bank webhook, and COD,
-> price offers in chat, vouchers, seller follows and in-app notifications, plus Google sign-in, transactional email (Resend), Cloudinary image storage, Goong Maps “near me” search and Sentry.
-> Deployed with Neon (Postgres) + Render (API) + Vercel (web). Types and validation schemas (zod) are shared
-> between the web app and the API. The UI was designed in Figma first (design system with light/dark variables) and then implemented.
-> Zero-config local setup: the API falls back to **PGlite** (embedded WASM Postgres) when no `DATABASE_URL` is provided, and ships with realistic Vietnamese seed data.
+[![Người mua và người bán chat, trả giá theo thời gian thực](docs/demo/preview.gif)](docs/demo/sang-tay.mp4)
 
----
+> **English** – Sang Tay is a full-stack second-hand marketplace for Vietnam: listings, accent-insensitive search, real-time chat with price offers, escrow-style orders, a wallet ledger, disputes and an admin console. TypeScript monorepo with React 19, Express 5, PostgreSQL and Socket.IO. [Live site](https://sangtay.me) · [2-minute demo](docs/demo/sang-tay.mp4)
+
+**Tài khoản dùng thử:** `0909000001` / `sangtay123`. API chạy trên gói miễn phí nên lần mở đầu có thể mất khoảng một phút. Thanh toán trên bản demo là mô phỏng, không có tiền thật.
 
 ## Tính năng
 
-**Người mua**
-- Tìm kiếm không dấu (“iphone 14”, “xe may”), lọc theo danh mục, khu vực, khoảng giá, tình trạng, thương hiệu, người bán xác thực, giao hàng; gợi ý khi gõ; sắp xếp theo giá / mới nhất / **gần tôi nhất**
-- **Tin gần bạn**: bật định vị → tin trong bán kính 2–30 km, hiển thị khoảng cách; bản đồ khu vực (Goong Maps) ở trang chi tiết
-- Trang chi tiết: gallery, thông số theo danh mục, thông tin người bán (đánh giá, đã bán, hoạt động gần nhất), tin tương tự
-- Lưu tin yêu thích, chat với người bán (câu hỏi nhanh, đang nhập…, đã xem — realtime), **trả giá ngay trong chat**, **hẹn giờ xem hàng** và lưu vào lịch, gửi ảnh và vị trí
-- So sánh tối đa 4 tin cùng danh mục theo giá, tình trạng, thông số và người bán
-- **Mua ngay – thanh toán đảm bảo**: trả qua **VNPay** (thẻ ATM/Visa/QR) hoặc **chuyển khoản VietQR** (đơn tự xác nhận khi ngân hàng báo có qua webhook SePay/Casso) hoặc COD; Sang Tay giữ tiền đến khi người mua bấm “Đã nhận hàng”; mã giảm giá, giao tận nơi hoặc hẹn gặp trực tiếp; đơn chưa trả tự huỷ sau 30 phút; đánh giá người bán sau khi hoàn tất
-- Đăng nhập bằng **Google**, quên mật khẩu qua **email** (Resend); trung tâm thông báo cập nhật tức thì khi có đơn hàng, trả giá, lịch hẹn mới
-- **Lưu tìm kiếm** và nhận thông báo khi có tin mới khớp; **hỏi đáp công khai** dưới tin; đăng tin **cần mua** để người bán chào hàng
-- Theo dõi người bán, nhận thông báo khi có tin mới hoặc tin đã lưu giảm giá
-- Khiếu nại đơn hàng kèm ảnh, theo dõi lịch sử từng đơn và mã vận đơn
-
-**Người bán**
-- Đăng / sửa tin với nhiều ảnh (nén & resize bằng sharp, lưu trên **Cloudinary**), thông số gợi ý theo danh mục, chọn địa điểm bằng GPS hoặc gợi ý địa chỉ Goong, gợi ý giá từ các tin tương tự, tự lưu nháp và xem trước
-- Quản lý tin: đang hiển thị / hết hạn / đã bán / đã ẩn, lượt xem – lượt lưu – lượt chat, đẩy tin miễn phí mỗi 72 giờ, mua tin ưu tiên, gia hạn 60 ngày; chọn người mua khi đánh dấu đã bán
-- Quản lý đơn bán: xác nhận gửi hàng kèm mã vận đơn, trả lời khiếu nại, nhận tiền vào ví khi đơn hoàn tất
-- Ví có lịch sử giao dịch và yêu cầu rút tiền
-
-**An toàn & quản trị**
-- Giới hạn số lần nhập sai mật khẩu, đổi mật khẩu thì đăng xuất các thiết bị khác, tự xoá tài khoản
-- Chặn người dùng, tố cáo tin hoặc tài khoản, đánh giá hai chiều giữa người mua và người bán
-- Trang quản trị: xử lý tố cáo, phân xử khiếu nại, duyệt rút tiền và yêu cầu xác thực, khoá tài khoản
-
-**Khác**: giao diện sáng/tối, responsive mobile → desktop, toàn bộ tiếng Việt, định dạng tiền `18.500.000 đ`, thời gian “2 giờ trước”.
-
-## Kiến trúc
-
-```
-sangtay/
-├── apps/
-│   ├── api/       Express 5 · Drizzle ORM · PostgreSQL (Neon)/PGlite · Socket.IO · JWT · sharp + Cloudinary · VNPay · Resend · Sentry · vitest
-│   └── web/       React 19 · Vite · Tailwind CSS v4 · React Router · TanStack Query · MapLibre (Goong) · Google Identity · Sentry
-├── packages/
-│   └── shared/    Kiểu dữ liệu, zod schema, danh mục, tỉnh thành, format tiền/thời gian
-├── docs/              DEPLOY.md (hướng dẫn triển khai) · screenshots
-├── render.yaml        Blueprint deploy API lên Render
-└── docker-compose.yml PostgreSQL 16 + API
-```
-
-```mermaid
-flowchart LR
-  W[Web · React] -- REST /api --> A[API · Express]
-  W <-. Socket.IO .-> A
-  A -- Drizzle ORM --> D[(Neon PostgreSQL / PGlite)]
-  A -- sharp --> U[(Cloudinary)]
-  A <-- IPN / return --> V[VNPay]
-  B[Ngân hàng · SePay webhook] -- báo có --> A
-  A -- email --> R[Resend]
-  A -- geocode --> G[Goong]
-  S[[packages/shared<br/>types · zod]] --- W & A
-```
-
-**Điểm kỹ thuật đáng chú ý**
-- **Một nguồn sự thật cho dữ liệu**: zod schema trong `packages/shared` dùng để validate ở API *và* ở form web; lỗi trả về theo từng trường bằng tiếng Việt.
-- **Thanh toán đảm bảo trong transaction** (`SELECT … FOR UPDATE`): khoá tin khi đặt, ghi nhận thanh toán **idempotent** (bảng `payment_events` unique theo provider + mã giao dịch) nên IPN VNPay gọi lại hay webhook ngân hàng gửi trùng đều an toàn; kiểm tra đúng số tiền; hoàn tiền vào ví nếu tiền về sau khi đơn đã huỷ.
-- **Đơn hàng không bị treo**: mỗi trạng thái có hạn xử lý (`deadline_at`), tác vụ nền tự huỷ, hoàn tiền hoặc hoàn tất khi quá hạn; mọi thay đổi số dư đi qua sổ giao dịch `wallet_transactions` trong cùng transaction với đơn.
-- **Phiên đăng nhập thu hồi được**: JWT mang số phiên bản so với cột `token_version`, tăng khi đổi mật khẩu hoặc xoá tài khoản; kết nối Socket.IO đang mở cũng bị ngắt.
-- **Xoá tài khoản là ẩn danh hoá**: gỡ thông tin cá nhân nhưng giữ dòng dữ liệu, nên đơn hàng, đánh giá và tin nhắn của người còn lại không mất.
-- **VNPay v2.1.0**: ký HMAC-SHA512 trên tham số đã sắp xếp, xác minh chữ ký ở cả IPN lẫn return URL, mã phản hồi IPN chuẩn (`00/01/02/04/97`).
-- **Vị trí an toàn**: toạ độ tin được làm tròn ~200 m trước khi lưu; khoảng cách tính bằng haversine trong SQL; key Goong REST chỉ nằm ở server.
-- **Tìm kiếm tiếng Việt không dấu** bằng cột `search_text` đã bỏ dấu + ILIKE theo từng từ.
-- **Realtime** qua Socket.IO với room theo user: tin nhắn mới, đã xem, đang nhập, cập nhật đơn hàng → TanStack Query cập nhật cache tức thì.
-- **Chạy không cần cài DB hay tài khoản dịch vụ nào**: không có `DATABASE_URL` → PGlite (Postgres WASM); thiếu key Cloudinary / Resend / VNPay / Goong… thì tự chuyển sang chế độ dự phòng (lưu đĩa, in email ra log, nút mô phỏng thanh toán, toạ độ quận/huyện). `/api/meta` báo tích hợp nào đang bật để web ẩn hiện tuỳ chọn tương ứng.
-
-## Chạy dự án
-
-Yêu cầu: **Node.js ≥ 22** và **pnpm 10** (`corepack enable`).
-
-```bash
-pnpm install
-pnpm db:seed      # tạo DB (PGlite) + 10 người dùng, 53 tin đăng có ảnh, hội thoại, đơn hàng mẫu
-pnpm dev          # API http://localhost:4000  +  Web http://localhost:5173
-```
-
-**Tài khoản demo:** `0909000001` / `sangtay123` (có sẵn ví 50 triệu, tin đăng, tin nhắn, đơn hàng). Mọi tài khoản mẫu khác dùng chung mật khẩu này.
-
-### Dùng PostgreSQL thật
-
-```bash
-docker compose up -d db
-cp apps/api/.env.example apps/api/.env   # bỏ comment dòng DATABASE_URL
-pnpm db:seed && pnpm dev
-```
-
-Hoặc chạy cả API trong Docker: `docker compose up --build` rồi `docker compose exec api node dist/seed.js`.
-
-### Lệnh hữu ích
-
-| Lệnh | Mô tả |
+| Vai trò | Làm được gì |
 |---|---|
-| `pnpm test` | Unit test (shared) + integration test API (supertest, PGlite in-memory) |
-| `pnpm typecheck` | Kiểm tra kiểu toàn bộ monorepo |
-| `pnpm build` | Build API (tsup) và web (Vite) |
-| `pnpm --filter @sangtay/api db:generate` | Sinh migration sau khi sửa `schema.ts` |
+| **Khách** | Tìm không dấu, lọc theo khu vực, giá, tình trạng, thương hiệu, tìm quanh vị trí hiện tại, so sánh tối đa 4 tin |
+| **Người mua** | Chat, trả giá, hẹn xem hàng, lưu tìm kiếm và nhận báo tin mới, đăng tin cần mua, đặt hàng, khiếu nại, đánh giá |
+| **Người bán** | Đăng tin nhiều ảnh có gợi ý giá và tự lưu nháp, đẩy tin, quản lý đơn bán, ví và yêu cầu rút tiền |
+| **Quản trị** | Xử lý tố cáo, phân xử khiếu nại, duyệt rút tiền và xác thực người bán, khoá tài khoản |
 
-## Triển khai
-
-Neon (Postgres) · Cloudinary (ảnh) · Render (API + WebSocket, [`render.yaml`](render.yaml)) · Vercel (web, [`apps/web/vercel.json`](apps/web/vercel.json)) — từng bước và các key cần lấy (VNPay sandbox, VietQR/SePay, Resend, Sentry, Google OAuth, Goong) xem **[docs/DEPLOY.md](docs/DEPLOY.md)**.
-
-## API chính
-
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| POST | `/api/auth/register` · `/api/auth/login` · `/api/auth/google` | Đăng ký / đăng nhập (SĐT, email hoặc Google ID token) → JWT |
-| POST | `/api/auth/forgot-password` · `/reset-password` · `/change-password` | Quên mật khẩu qua email, đổi mật khẩu |
-| GET/PATCH/DELETE | `/api/auth/me` | Hồ sơ của tôi, sửa hồ sơ, xoá tài khoản |
-| GET | `/api/listings` | Tìm kiếm: `q, category, province, minPrice, maxPrice, condition, shipping, sort (nearest…), lat, lng, radiusKm, page` |
-| GET | `/api/listings/home` | Dữ liệu trang chủ (tin ưu tiên, tin mới, tin gần bạn khi có `lat,lng`, số tin theo danh mục) |
-| GET/POST/PUT/DELETE | `/api/listings/:id` | Chi tiết, đăng, sửa, xoá tin · `PATCH /:id/status` · `POST /:id/renew` · `POST/DELETE /:id/favorite` |
-| GET | `/api/me/listings` · `/api/me/listings/stats` · `/api/me/favorites` | Quản lý tin của tôi |
-| GET/POST | `/api/conversations` · `/:id/messages` · `/:id/images` · `/:id/offers` · `/:id/offers/:messageId/respond` · `/:id/meetups` · `/:id/meetups/:messageId` · `/:id/read` | Chat, trả giá, hẹn xem hàng |
-| GET | `/api/listings/facets` · `/suggest` · `/price-suggestion` | Số tin theo bộ lọc, gợi ý từ khoá, gợi ý giá |
-| GET/POST | `/api/notifications` · `/unread-count` · `/read` · `/:id/read` | Thông báo trong ứng dụng |
-| POST/DELETE | `/api/users/:id/follow` | Theo dõi người bán |
-| GET/POST/DELETE | `/api/me/saved-searches` · `/api/listings/:id/questions` · `/api/wanted` · `/:id/offers` · `/:id/close` | Tìm kiếm đã lưu, hỏi đáp, tin cần mua |
-| POST | `/api/listings/:id/promote` · `/api/wallet/withdrawals` | Mua tin ưu tiên, yêu cầu rút tiền |
-| GET/POST | `/api/admin/queue` · `/reports/:id` · `/disputes/:id` · `/withdrawals/:id` · `/verifications/:id` | Quản trị (chỉ `role = admin`) |
-| GET | `/api/me/vouchers` · `/api/me/reviews` · `/api/me/following/listings` | Mã giảm giá, đánh giá, tin từ người bán đang theo dõi |
-| POST | `/api/orders` · `/:id/vnpay` · `/:id/ship` · `/:id/complete` · `/:id/cancel` · `/:id/dispute` · `/:id/review` | Đơn hàng, khiếu nại, tạo link VNPay |
-| GET | `/api/orders/:id/bank-transfer` | Thông tin chuyển khoản + ảnh VietQR |
-| GET/POST | `/api/payments/vnpay/ipn` · `/vnpay/return/web` · `/bank-webhook` | Callback VNPay, webhook ngân hàng (SePay/Casso) |
-| GET | `/api/geo/autocomplete` · `/place/:id` · `/reverse` | Proxy Goong Maps (gợi ý địa chỉ, toạ độ) |
-| POST | `/api/uploads` | Upload tối đa 12 ảnh (multipart `files`) |
-
-Sự kiện Socket.IO: `message:new`, `conversation:read`, `typing`, `order:new`, `order:updated`, `offer:updated`, `notification:new`.
+Đăng nhập bằng mật khẩu hoặc Google, quên mật khẩu qua email. Giao diện sáng và tối, dùng được từ điện thoại đến máy tính.
 
 ## Ảnh màn hình
 
-| Tìm kiếm | Chi tiết tin |
+| Trang chủ | Tìm kiếm |
 |---|---|
-| ![](docs/screenshots/web-search.jpg) | ![](docs/screenshots/web-detail.jpg) |
+| ![Trang chủ](docs/screenshots/web-home.jpg) | ![Tìm kiếm](docs/screenshots/web-search.jpg) |
+| **Chi tiết tin** | **Chat** |
+| ![Chi tiết tin](docs/screenshots/web-detail.jpg) | ![Chat](docs/screenshots/web-chat.jpg) |
 
-| Cần mua | Chat realtime |
+## Kiến trúc
+
+![Sơ đồ kiến trúc](docs/diagrams/architecture.png)
+
+| Phần | Công nghệ |
 |---|---|
-| ![](docs/screenshots/web-wanted.jpg) | ![](docs/screenshots/web-chat.jpg) |
+| Web | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query |
+| API | Express 5, Drizzle ORM, PostgreSQL, Socket.IO, zod, sharp |
+| Dịch vụ | Neon, Render, Vercel, Cloudinary, Resend, Google Identity |
+| Kiểm thử, CI/CD | Vitest, Supertest, GitHub Actions |
 
-## Hướng phát triển
+```
+apps/api          REST API, Socket.IO, tác vụ nền, migration, dữ liệu mẫu
+apps/web          Giao diện web
+packages/shared   Kiểu dữ liệu, schema zod và hàm định dạng dùng chung
+docs              Sơ đồ (mở bằng draw.io), ảnh, video
+```
 
-- Thêm MoMo / ZaloPay; payout tự động cho người bán
-- Đăng nhập OTP qua SMS (eSMS) và Zalo
-- Tìm kiếm full-text (Postgres `unaccent` + `pg_trgm` hoặc Meilisearch), PostGIS cho truy vấn vị trí lớn
-- Kiểm duyệt ảnh / tin đăng tự động
+### Đơn hàng và dòng tiền
 
-## Ghi chú
+![Vòng đời đơn hàng](docs/diagrams/order-flow.png)
 
-- Ảnh sản phẩm mẫu là **ảnh thật có giấy phép mở** từ Wikimedia Commons (CC BY / CC BY-SA / CC0) và Unsplash, ghi nguồn đầy đủ trong [`apps/api/seed-assets/CREDITS.md`](apps/api/seed-assets/CREDITS.md).
-- Thiết kế UI/UX được làm trên Figma trước (design system, light/dark) rồi hiện thực hoá.
-- Đây là dự án cá nhân phục vụ học tập / portfolio, không phải sản phẩm thương mại.
+### Cơ sở dữ liệu
+
+![Các bảng chính](docs/diagrams/database.png)
+
+## Các quyết định kỹ thuật
+
+- **Tiền và đơn hàng đi cùng một transaction.** Mỗi bước khoá dòng đơn hàng trước khi đổi trạng thái, mọi thay đổi số dư đều ghi vào `wallet_transactions`. Bấm hai lần hoặc hai người cùng mua một món thì chỉ một lệnh thành công.
+- **Thông báo thanh toán gửi trùng không cộng tiền hai lần.** `payment_events` có khoá duy nhất theo nhà cung cấp và mã giao dịch. Tiền về sau khi đơn đã huỷ thì hoàn vào ví.
+- **Đơn không bị treo.** Mỗi trạng thái có hạn xử lý, tác vụ nền tự huỷ, hoàn tiền hoặc hoàn tất khi quá hạn.
+- **Phiên đăng nhập thu hồi được.** JWT mang số phiên bản, đổi mật khẩu hoặc khoá tài khoản thì token cũ và kết nối Socket.IO đang mở mất hiệu lực.
+- **Một schema cho cả hai phía.** zod trong `packages/shared` kiểm tra dữ liệu ở API và ở form trên web.
+- **Chạy được khi chưa có dịch vụ ngoài.** Không có `DATABASE_URL` thì dùng PGlite, thiếu khoá của dịch vụ nào thì tính năng đó có phương án dự phòng hoặc tự ẩn.
+
+**Bảo mật:** giới hạn số lần đăng nhập và số lượt ghi, kiểm tra quyền ở từng API, link đặt lại mật khẩu dùng một lần, xác minh chữ ký VNPay và khoá webhook, CSP cùng các security header, toạ độ tin được làm tròn trước khi lưu.
+
+## Chạy dự án
+
+Cần Node.js 22 trở lên và pnpm 10.
+
+```bash
+pnpm install
+pnpm db:seed    # 10 người dùng, 53 tin đăng, hội thoại và đơn hàng mẫu
+pnpm dev        # web http://localhost:5173, API http://localhost:4000
+```
+
+Mặc định dùng PGlite nên không cần cài database. Để dùng PostgreSQL: chạy `docker compose up -d db`, chép `apps/api/.env.example` thành `apps/api/.env` và bật dòng `DATABASE_URL`.
+
+| Lệnh | Việc |
+|---|---|
+| `pnpm test` | 92 test: nghiệp vụ, phân quyền, thanh toán, thao tác đồng thời |
+| `pnpm typecheck` | Kiểm tra kiểu toàn bộ monorepo |
+| `pnpm build` | Build API và web |
+
+Ảnh sản phẩm mẫu lấy từ Wikimedia Commons và Unsplash, ghi nguồn trong [CREDITS.md](apps/api/seed-assets/CREDITS.md).
