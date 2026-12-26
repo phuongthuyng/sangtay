@@ -50,8 +50,11 @@ async function uploadToCloudinary(buf: Buffer, opts: { folder: string; publicId?
   return optimizeCloudinaryUrl(body.secure_url);
 }
 
+/** Tệp nhỏ vẫn có thể bung ra ảnh khổng lồ và làm hết bộ nhớ */
+const MAX_PIXELS = 120_000_000;
+
 export async function compressImage(input: Buffer, maxSize = 1600) {
-  return sharp(input).rotate().resize({ width: maxSize, height: maxSize, fit: 'inside', withoutEnlargement: true })
+  return sharp(input, { limitInputPixels: MAX_PIXELS }).rotate().resize({ width: maxSize, height: maxSize, fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: 82, mozjpeg: true }).toBuffer();
 }
 

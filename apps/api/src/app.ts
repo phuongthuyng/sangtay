@@ -6,6 +6,7 @@ import { env, features } from './env';
 import { Sentry } from './instrument';
 import { isAllowedOrigin } from './lib/cors';
 import { errorHandler, notFound } from './lib/http';
+import { limitWrites, RateLimiter } from './lib/rateLimit';
 import { adminRouter } from './routes/admin';
 import { authRouter } from './routes/auth';
 import { conversationsRouter } from './routes/conversations';
@@ -32,6 +33,7 @@ export function createApp() {
   app.use('/uploads/seed', express.static(env.seedAssetsDir, { maxAge: '7d', immutable: true }));
   app.use('/uploads', express.static(env.uploadsDir, { maxAge: '7d' }));
 
+  if (!env.isTest) app.use('/api', limitWrites(new RateLimiter(120, 60_000, 'Bạn thao tác quá nhanh.')));
   app.get('/api/health', (_req, res) => { res.json({ ok: true, name: 'Sang Tay API' }); });
   app.get('/api/meta', (_req, res) => { res.json({ categories: CATEGORIES, provinces: PROVINCES, features: features() }); });
   app.use('/api/admin', adminRouter);

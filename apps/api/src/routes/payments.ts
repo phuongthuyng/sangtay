@@ -11,6 +11,8 @@ import { orderCodeFromTxnRef, verifyVnpReturn, VNP_MESSAGES } from '../lib/vnpay
 const { orders: O } = schema;
 export const paymentsRouter = Router();
 
+const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest();
+
 async function orderByCode(code: string) {
   if (!code) return null;
   const [o] = await db.select({ id: O.id, total: O.total }).from(O).where(eq(O.code, code));
@@ -61,8 +63,7 @@ paymentsRouter.get('/vnpay/return/web', async (req, res) => {
 paymentsRouter.post('/bank-webhook', async (req, res) => {
   const auth = String(req.headers.authorization ?? '');
   const given = auth.replace(/^(Apikey|Bearer)\s+/i, '');
-  const ok = env.bankWebhookKey && given.length === env.bankWebhookKey.length
-    && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(env.bankWebhookKey));
+  const ok = env.bankWebhookKey && crypto.timingSafeEqual(sha256(given), sha256(env.bankWebhookKey));
   if (!ok) throw new HttpError(401, 'Unauthorized');
   const b = req.body as { id?: number | string; content?: string; description?: string; transferType?: string; transferAmount?: number; amount?: number; referenceCode?: string };
   if (b.transferType && b.transferType !== 'in') return void res.json({ success: true, ignored: 'outgoing' });

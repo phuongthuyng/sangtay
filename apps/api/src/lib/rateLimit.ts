@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { HttpError } from './http';
 
 interface Window { count: number; resetAt: number }
@@ -43,3 +43,9 @@ export class RateLimiter {
 
 /** Trên Render, req.ip là địa chỉ của Cloudflare đứng trước nên phải đọc header do Cloudflare đặt */
 export const clientIp = (req: Request) => (process.env.RENDER && req.get('cf-connecting-ip')) || req.ip || 'unknown';
+
+/** Chặn gửi dồn dập (tin nhắn, bình luận, tin đăng…). Bỏ qua lệnh đọc và webhook ngân hàng vì chúng có khoá riêng */
+export const limitWrites = (limiter: RateLimiter) => (req: Request, _res: Response, next: NextFunction) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.path !== '/payments/bank-webhook') limiter.take(clientIp(req));
+  next();
+};
