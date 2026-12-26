@@ -205,10 +205,12 @@ async function ownListing(req: Parameters<typeof me>[0]) {
   return l;
 }
 
+const hasOpenOrder = () => new HttpError(409, 'Tin đang có đơn hàng, hãy hoàn tất hoặc huỷ đơn trước');
+
 /** Tin đang được giữ cho một đơn hàng thì không được sửa, mở bán lại hay xoá cho tới khi đơn kết thúc */
 async function editableListing(req: Parameters<typeof me>[0]) {
   const l = await ownListing(req);
-  if (l.status === 'reserved') throw new HttpError(409, 'Tin đang có đơn hàng, hãy hoàn tất hoặc huỷ đơn trước');
+  if (l.status === 'reserved') throw hasOpenOrder();
   return l;
 }
 
@@ -254,7 +256,9 @@ listingsRouter.patch('/:id/status', requireAuth, async (req, res) => {
     const [chat] = await db.select({ id: C.id }).from(C).where(and(eq(C.listingId, l.id), eq(C.buyerId, buyerId)));
     if (!chat) throw badRequest('Người mua phải là người đã chat với bạn về tin này');
   }
-  await db.update(L).set({ status, soldToId: status === 'sold' ? buyerId ?? null : null, updatedAt: new Date() }).where(eq(L.id, l.id));
+  const [changed] = await db.update(L).set({ status, soldToId: status === 'sold' ? buyerId ?? null : null, updatedAt: new Date() })
+    .where(and(eq(L.id, l.id), ne(L.status, 'reserved'))).returning({ id: L.id });
+  if (!changed) throw hasOpenOrder();
   if (status === 'sold' && l.status !== 'sold') void notifySold(l.id, buyerId);
   if (status === 'sold' && buyerId) {
     void notify([buyerId], { type: 'review', title: `${me(req).name} xác nhận đã bán hàng cho bạn`, body: `Đánh giá giao dịch "${l.title}"`, link: '/danh-gia' });
@@ -300,7 +304,8 @@ listingsRouter.delete('/:id', requireAuth, async (req, res) => {
   const l = await editableListing(req);
   const [hasOrder] = await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.listingId, l.id)).limit(1);
   if (hasOrder) {
-    await db.update(L).set({ status: 'hidden' }).where(eq(L.id, l.id));
+    const [hidden] = await db.update(L).set({ status: 'hidden' }).where(and(eq(L.id, l.id), ne(L.status, 'reserved'))).returning({ id: L.id });
+    if (!hidden) throw hasOpenOrder();
   } else {
     await db.delete(L).where(eq(L.id, l.id));
   }
