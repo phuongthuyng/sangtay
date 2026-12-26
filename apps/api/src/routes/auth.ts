@@ -91,12 +91,12 @@ authRouter.post('/google', async (req, res) => {
   let [u] = await db.select().from(U).where(or(eq(U.googleId, g.sub), eq(U.email, g.email))).limit(1);
   if (u && !u.googleId) {
     [u] = await db.update(U).set({
-      googleId: g.sub, avatarUrl: u.avatarUrl ?? g.picture, verified: true, passwordHash: null, tokenVersion: sql`${U.tokenVersion} + 1`,
+      googleId: g.sub, avatarUrl: u.avatarUrl ?? g.picture, passwordHash: null, tokenVersion: sql`${U.tokenVersion} + 1`,
     }).where(eq(U.id, u.id)).returning();
     disconnectUser(u!.id);
   }
   if (!u) {
-    [u] = await db.insert(U).values({ name: g.name, email: g.email, googleId: g.sub, avatarUrl: g.picture, verified: true }).returning();
+    [u] = await db.insert(U).values({ name: g.name, email: g.email, googleId: g.sub, avatarUrl: g.picture }).returning();
   }
   if (u!.bannedAt) throw new HttpError(403, BANNED_MESSAGE);
   res.status(200).json(session(u!));
@@ -123,7 +123,8 @@ authRouter.post('/reset-password', async (req, res) => {
     .where(and(eq(PR.tokenHash, sha256(token)), isNull(PR.usedAt), gt(PR.expiresAt, new Date()))).limit(1);
   if (!r) throw badRequest('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
   const u = await db.transaction(async (tx) => {
-    await tx.update(PR).set({ usedAt: new Date() }).where(eq(PR.userId, r.userId));
+    const used = await tx.update(PR).set({ usedAt: new Date() }).where(and(eq(PR.userId, r.userId), isNull(PR.usedAt))).returning({ id: PR.id });
+    if (!used.some((x) => x.id === r.id)) throw badRequest('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
     return setPassword(tx, r.userId, password);
   });
   disconnectUser(u.id);
