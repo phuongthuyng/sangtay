@@ -5,6 +5,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const list = (v: string | undefined, fallback = '') => (v || fallback).split(',').map((s) => s.trim()).filter(Boolean);
 const str = (v: string | undefined) => (v ?? '').trim();
 
+/** Khoá mặc định nằm công khai trong repo: dùng nó ở production thì ai cũng tự ký được phiên đăng nhập */
+export function jwtSecret(source: NodeJS.ProcessEnv = process.env) {
+  if (source.JWT_SECRET) return source.JWT_SECRET;
+  if (source.NODE_ENV === 'production') throw new Error('Thiếu JWT_SECRET');
+  return 'dev-secret-sangtay';
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 4000),
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -19,7 +26,7 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL || '',
   /** Thư mục dữ liệu PGlite khi không có DATABASE_URL. "memory://" dùng cho test */
   pgliteDir: process.env.PGLITE_DIR || path.join(root, 'data', 'pglite'),
-  jwtSecret: process.env.JWT_SECRET || 'dev-secret-sangtay',
+  jwtSecret: jwtSecret(),
   corsOrigins: list(process.env.CORS_ORIGINS, 'http://localhost:5173'),
   uploadsDir: path.join(root, 'uploads'),
   seedAssetsDir: path.join(root, 'seed-assets'),
