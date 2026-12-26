@@ -76,7 +76,7 @@ export default function Wanted() {
       {isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-52" />)}</div> : !data?.items.length ? (
         <div className="rounded-lg border border-dashed border-line-strong"><EmptyState icon={<PackageSearch className="size-7" />} title={mine ? 'Bạn chưa đăng tin cần mua nào' : 'Chưa có ai tìm mua ở mục này'} action={<Button onClick={post}>Đăng tin cần mua</Button>} /></div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((p) => <WantedCard key={p.id} post={p} />)}</div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((p) => <WantedCard key={p.id} post={p} />)}</div>
       )}
       {data && <Pagination page={data.page} totalPages={data.totalPages} onChange={(p) => set({ page: String(p) })} />}
       {posting && <WantedDialog onClose={() => setPosting(false)} />}

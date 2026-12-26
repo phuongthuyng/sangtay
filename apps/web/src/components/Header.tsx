@@ -56,7 +56,7 @@ export function SearchBar({ compact }: { compact?: boolean }) {
     <div ref={ref} className="relative">
       <form onSubmit={submit} className="flex h-12 w-full items-center rounded-full border border-line-strong bg-surface px-1.5 focus-within:border-brand">
         {!compact && (
-          <button type="button" aria-expanded={catOpen} onClick={() => { setCatOpen((o) => !o); setFocused(false); }} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-muted/70 px-3.5 text-label-m text-fg">
+          <button type="button" aria-expanded={catOpen} onClick={() => { setCatOpen((o) => !o); setFocused(false); }} className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full bg-muted/70 px-3.5 text-label-m text-fg lg:flex">
             <LayoutGrid className="size-4" />
             <span className="max-w-28 truncate">{catName ?? 'Danh mục'}</span>
             <ChevronDown className="size-4" />
@@ -73,7 +73,7 @@ export function SearchBar({ compact }: { compact?: boolean }) {
           className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-fg-3"
         />
         <Button type="submit" className="h-9! rounded-full! px-5" icon={<Search className="size-4" />}>
-          <span className={compact ? 'sr-only' : ''}>Tìm kiếm</span>
+          <span className={compact ? 'sr-only' : 'max-lg:sr-only'}>Tìm kiếm</span>
         </Button>
       </form>
       {catOpen && (
@@ -235,7 +235,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
       <div className="container-page flex h-16 items-center gap-4 md:h-[76px] lg:gap-6">
         <Logo size={38} />
-        <div className="hidden max-w-[620px] flex-1 md:block"><SearchBar /></div>
+        <div className="hidden min-w-0 max-w-[620px] flex-1 md:block"><SearchBar /></div>
         <div className="ml-auto flex items-center gap-0.5 lg:gap-1">
           {user ? (
             <>

@@ -70,7 +70,7 @@ export function WantedCard({ post: p, className }: { post: WantedPost; className
       </div>
       {p.description && <p className="line-clamp-2 text-body-s text-fg-2">{p.description}</p>}
       <p className="flex items-center gap-1.5 text-caption text-fg-3"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{p.district ? `${p.district}, ${p.province}` : p.province}</span><span className="shrink-0">• {timeAgo(p.createdAt)}</span></p>
-      <div className="mt-auto flex items-center gap-2 border-t border-line pt-3">
+      <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
         <Avatar name={p.user.name} src={p.user.avatarUrl} size="sm" />
         <span className="flex min-w-0 flex-1 items-center gap-1 text-label-s"><span className="truncate">{mine ? 'Bạn' : p.user.name}</span>{p.user.verified && <BadgeCheck className="size-3.5 shrink-0 text-link" aria-label="Đã xác thực" />}</span>
         {mine ? (
