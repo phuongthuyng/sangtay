@@ -14,6 +14,7 @@ import { hoursFromNow } from '../lib/orders';
 import { saveImage, storageDriver } from '../lib/storage';
 import { closeDb, db, dbDriver, runMigrations, schema } from '../db';
 import { CONVERSATIONS, DEMO_PASSWORD, EXTRA_REVIEWS, LISTINGS, ORDERS, QUESTIONS, USERS, WANTED } from './data';
+import { addPastSales } from './demo';
 import { avatarPath } from './avatars';
 
 /** Tin mẫu không hết hạn, để trang demo luôn có dữ liệu */
@@ -22,7 +23,7 @@ const DEMO_HOURS = 5 * 365 * 24;
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
 
-/** Ảnh của tin thứ i: mọi file seed-assets/listings/NN-*.jpg (ảnh thật từ Wikimedia Commons / Unsplash, xem CREDITS.md) */
+/** Ảnh của tin thứ i: mọi file seed-assets/listings/NN-*.jpg (ảnh thật từ Wikimedia Commons / Unsplash, xem CREDITS.txt) */
 function listingPhotos(i: number) {
   const prefix = `${String(i).padStart(2, '0')}-`;
   return fs.readdirSync(path.join(env.seedAssetsDir, 'listings')).filter((f) => f.startsWith(prefix) && f.endsWith('.jpg')).sort();
@@ -146,6 +147,8 @@ export async function seed({ quiet = false } = {}) {
       userId: userIds[who]!, title, description, category, maxPrice, province: u.province, district: u.district, createdAt: hoursAgo(hours), expiresAt: hoursFromNow(DEMO_HOURS),
     });
   }
+
+  await addPastSales();
 
   // tài khoản demo đã lưu vài tin
   for (const idx of [5, 13, 18, 31, 39]) {

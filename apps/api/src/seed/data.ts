@@ -1,6 +1,6 @@
 /**
  * Dữ liệu mẫu cho bản demo — người bán, tin đăng, hội thoại, đơn hàng, đánh giá.
- * Ảnh sản phẩm là ảnh chụp thật có giấy phép mở (seed-assets/listings, nguồn trong seed-assets/CREDITS.md).
+ * Ảnh sản phẩm là ảnh chụp thật có giấy phép mở (seed-assets/listings, nguồn trong seed-assets/CREDITS.txt).
  */
 export interface SeedUser {
   key: string; name: string; phone: string; email?: string; province: string; district: string;
@@ -152,4 +152,36 @@ export const WANTED: [string, string, string, string, number | null, number][] =
   ['anh', 'Cần mua kệ sách gỗ 5 tầng', 'Cao khoảng 1m8, màu gỗ sáng cho hợp với bàn làm việc.', 'noi-that', 900_000, 33],
   ['mai', 'Tìm máy ảnh film cho người mới', 'Máy cơ, đo sáng còn hoạt động. Có kèm lens càng tốt.', 'dien-tu', 3_000_000, 45],
   ['thao', 'Cần chuồng mèo 2 tầng', 'Mình nuôi 2 bé, cần chuồng cao có khay vệ sinh.', 'thu-cung', 700_000, 52],
+];
+
+export interface PastSale {
+  seller: string; buyer: string; title: string; desc: string; price: number; daysAgo: number;
+  /** Tin đang bán cùng loại của người bán này, dùng chung ảnh */
+  photoOf: string;
+  ask: string; answer: string; rating: number; comment: string;
+}
+
+/** Giao dịch đã hoàn tất từ trước, tạo số đã bán, tỉ lệ phản hồi và đánh giá cho hồ sơ người bán */
+export const PAST_SALES: PastSale[] = [
+  { seller: 'hung', buyer: 'son', photoOf: 'iPhone 14 Pro Max 256GB tím, pin 89%', title: 'iPhone 14 Pro Max 128GB tím, pin 92%', desc: 'Máy quốc tế, zin áp suất, đủ hộp cáp.', price: 17_200_000, daysAgo: 24, ask: 'Máy bản quốc tế hay lock vậy anh?', answer: 'Quốc tế em nhé, em kiểm tra IMEI thoải mái.', rating: 5, comment: 'Máy đúng tình trạng, pin đúng 92% như shop nói.' },
+  { seller: 'hung', buyer: 'thao', photoOf: 'MacBook Air M2 13" 8/256GB Midnight', title: 'MacBook Air M2 16/512GB Midnight', desc: 'Sạc 64 lần, còn bảo hành Apple 3 tháng.', price: 22_500_000, daysAgo: 47, ask: 'Máy có bị trầy cạnh không ạ?', answer: 'Có một vết xước nhỏ gần cổng sạc, anh gửi hình cho em.', rating: 5, comment: 'Shop nói rõ chỗ trầy trước khi bán, máy chạy tốt.' },
+  { seller: 'hung', buyer: 'mai', photoOf: 'iPad Air 4 64GB WiFi xám, kèm bút', title: 'iPad Air 4 256GB WiFi xám', desc: 'Màn hình đẹp, không ám ố.', price: 9_300_000, daysAgo: 61, ask: 'Có kèm bao da không anh?', answer: 'Có em, anh tặng bao da và dán màn.', rating: 4, comment: 'Máy tốt, hộp hơi móp do vận chuyển.' },
+  { seller: 'tuan', buyer: 'duc', photoOf: 'Honda PCX 160 2022 đen, biển 43', title: 'Honda PCX 160 2021 đen, 14.000 km', desc: 'Xe chính chủ, vừa thay lốp sau.', price: 58_000_000, daysAgo: 38, ask: 'Xe sang tên được liền không anh?', answer: 'Được bạn, mình ra công chứng trong ngày.', rating: 5, comment: 'Giấy tờ rõ ràng, sang tên trong một buổi.' },
+  { seller: 'tuan', buyer: 'vy', photoOf: 'Lều cắm trại 4 người Naturehike', title: 'Lều Naturehike 2 người, ít dùng', desc: 'Dùng ba chuyến, không rách.', price: 850_000, daysAgo: 19, ask: 'Lều có chống mưa tốt không anh?', answer: 'Mưa vừa thì ổn em, anh gửi kèm tấm lót sàn.', rating: 5, comment: 'Lều sạch, đủ cọc và dây, gói rất gọn.' },
+  { seller: 'khoa', buyer: 'hung', photoOf: 'Laptop Dell XPS 13 9310 i7 16GB', title: 'Dell XPS 13 9310 i5 8GB', desc: 'Máy đi học, pin còn khoảng 6 tiếng.', price: 10_800_000, daysAgo: 12, ask: 'Pin chai bao nhiêu phần trăm em?', answer: 'Còn 84% anh, em chụp báo cáo pin gửi anh rồi.', rating: 5, comment: 'Bạn bán trung thực, gửi đủ báo cáo pin và ổ cứng.' },
+  { seller: 'khoa', buyer: 'lan', photoOf: 'Combo 20 cuốn sách kỹ năng & kinh tế', title: 'Combo 12 cuốn sách kinh tế', desc: 'Sách còn mới, vài cuốn có gạch bút chì.', price: 360_000, daysAgo: 27, ask: 'Sách có bị ố vàng không em?', answer: 'Không chị, em để trong tủ kính.', rating: 4, comment: 'Sách ổn so với giá, có hai cuốn gạch chân hơi nhiều.' },
+  { seller: 'khoa', buyer: 'anh', photoOf: 'Balo laptop Tomtoc 15.6" chống sốc', title: 'Balo laptop Tomtoc 14"', desc: 'Khoá kéo còn trơn, không rách.', price: 320_000, daysAgo: 33, ask: 'Balo vừa máy 15 inch không bạn?', answer: 'Không vừa đâu bạn, tối đa 14 inch thôi.', rating: 5, comment: 'Tư vấn kỹ, hàng đúng hình.' },
+  { seller: 'mai', buyer: 'thao', photoOf: 'Túi xách Michael Kors da màu be, mới 95%', title: 'Túi đeo chéo Michael Kors màu be', desc: 'Da mềm, khoá còn sáng.', price: 720_000, daysAgo: 16, ask: 'Có hoá đơn không chị?', answer: 'Mình còn túi vải và thẻ, hoá đơn thì thất lạc rồi.', rating: 5, comment: 'Túi đẹp hơn trong ảnh, gói cẩn thận.' },
+  { seller: 'mai', buyer: 'vy', photoOf: 'Giày Nike Air Force 1 trắng size 40', title: 'Giày Nike Air Force 1 trắng size 38', desc: 'Đi vài lần, đế còn dày.', price: 980_000, daysAgo: 44, ask: 'Size này form rộng hay ôm vậy chị?', answer: 'Hơi rộng em, chân bè thì đi vừa đẹp.', rating: 4, comment: 'Giày thật, mũi có nếp gấp nhẹ như mô tả.' },
+  { seller: 'duc', buyer: 'khoa', photoOf: 'Máy giặt cửa ngang Inverter 8kg trắng', title: 'Máy giặt cửa ngang 9kg, bao lắp đặt', desc: 'Vắt êm, bảo hành 3 tháng.', price: 4_100_000, daysAgo: 21, ask: 'Anh có chở ra Thủ Đức không?', answer: 'Có em, anh giao và lắp luôn trong ngày.', rating: 5, comment: 'Giao tận phòng, lắp xong chạy thử rồi mới về.' },
+  { seller: 'duc', buyer: 'son', photoOf: 'Smart TV Samsung 55" 4K Crystal UHD', title: 'Smart TV Samsung 50" 4K', desc: 'Màn không sọc, kèm remote.', price: 5_600_000, daysAgo: 52, ask: 'TV có điểm chết nào không anh?', answer: 'Không em, anh quay video nền trắng nền đen cho em xem.', rating: 4, comment: 'Hình đẹp, thiếu ốc treo tường nhưng anh gửi bù sau.' },
+  { seller: 'lan', buyer: 'mai', photoOf: 'Xe đẩy em bé gấp gọn, mái che đỏ', title: 'Xe đẩy em bé hai chiều, mái che đỏ', desc: 'Đã giặt nệm, bánh còn tốt.', price: 1_100_000, daysAgo: 29, ask: 'Xe đẩy nặng không chị?', answer: 'Khoảng 7 kg em, chị xách một tay được.', rating: 5, comment: 'Xe sạch, chị chủ còn tặng thêm màn chống muỗi.' },
+  { seller: 'lan', buyer: 'tuan', photoOf: 'Bộ đồ chơi xếp hình LEGO Duplo 85 chi tiết', title: 'LEGO Duplo 60 chi tiết', desc: 'Đủ chi tiết, đã rửa sạch.', price: 390_000, daysAgo: 57, ask: 'Có thiếu miếng nào không chị?', answer: 'Đủ hết em, chị đếm lại theo sách rồi.', rating: 5, comment: 'Đủ chi tiết, bé nhà mình rất thích.' },
+  { seller: 'son', buyer: 'hung', photoOf: 'Cặp tạ tay bọc cao su 5kg', title: 'Cặp tạ tay bọc cao su 7,5kg', desc: 'Cao su không bong, tay cầm nhám.', price: 620_000, daysAgo: 14, ask: 'Ship ra Hà Nội phí bao nhiêu em?', answer: 'Mình tính phí chung của sàn thôi anh.', rating: 5, comment: 'Đóng gói chắc, tạ còn rất mới.' },
+  { seller: 'son', buyer: 'anh', photoOf: 'Đàn guitar acoustic Yamaha', title: 'Guitar Yamaha acoustic kèm bao đàn', desc: 'Action thấp, dễ bấm cho người mới.', price: 1_550_000, daysAgo: 41, ask: 'Đàn hợp cho người mới tập không bạn?', answer: 'Hợp đó bạn, mình hạ action rồi nên bấm nhẹ.', rating: 5, comment: 'Đàn dễ bấm, âm ấm, có tặng capo.' },
+  { seller: 'vy', buyer: 'khoa', photoOf: 'Đồng hồ Casio G-Shock điện tử đen', title: 'Casio G-Shock DW-5600 đen', desc: 'Pin mới thay, dây không nứt.', price: 1_250_000, daysAgo: 9, ask: 'Đồng hồ còn thẻ bảo hành không chị?', answer: 'Còn em, thẻ và hộp đủ.', rating: 5, comment: 'Hàng chính hãng, tra được mã bảo hành.' },
+  { seller: 'vy', buyer: 'son', photoOf: 'Bộ vợt tennis Prince và Yonex', title: 'Vợt tennis Yonex 300g', desc: 'Khung nguyên, cước căng 24kg.', price: 1_150_000, daysAgo: 23, ask: 'Vợt có nứt khung chỗ nào không bạn?', answer: 'Không bạn, mình chụp kỹ vành vợt gửi bạn rồi.', rating: 4, comment: 'Vợt tốt, cán quấn hơi mòn nên phải thay.' },
+  { seller: 'thao', buyer: 'lan', photoOf: 'Lồng chim gỗ tròn treo hiên', title: 'Lồng chim gỗ tròn cỡ nhỏ', desc: 'Lồng cũ nhưng nan chắc.', price: 180_000, daysAgo: 35, ask: 'Lồng cao bao nhiêu vậy em?', answer: 'Khoảng 45 cm chị, tính cả móc treo.', rating: 5, comment: 'Lồng chắc chắn, đúng kích thước.' },
+  { seller: 'anh', buyer: 'duc', photoOf: 'Loa Marshall Willen đen', title: 'Loa Marshall Emberton đen', desc: 'Loa nghe trong phòng, pin tốt.', price: 2_400_000, daysAgo: 18, ask: 'Pin nghe được mấy tiếng bạn?', answer: 'Khoảng 18 tiếng ở mức âm lượng vừa bạn nhé.', rating: 5, comment: 'Loa hay, bạn bán trả lời nhanh.' },
+  { seller: 'anh', buyer: 'vy', photoOf: 'Màn hình LG 27" 4K UltraFine IPS', title: 'Màn hình LG 24" IPS Full HD', desc: 'Không điểm chết, kèm cáp HDMI.', price: 2_100_000, daysAgo: 49, ask: 'Màn có hở sáng không bạn?', answer: 'Hở nhẹ góc phải, nhìn nền đen mới thấy.', rating: 4, comment: 'Đúng như bạn bán nói, dùng làm việc rất ổn.' },
 ];
