@@ -16,13 +16,15 @@ import { badRequest } from './http';
 interface CloudinaryConfig { cloudName: string; apiKey: string; apiSecret: string }
 
 export function parseCloudinaryUrl(url: string): CloudinaryConfig | null {
-  const m = /^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/.exec(url.trim());
+  // hay dán nhầm cả "CLOUDINARY_URL=" hoặc dấu < > từ trang quản trị của Cloudinary
+  const m = /^cloudinary:\/\/([^:/@]+):([^:/@]+)@([\w-]+)/.exec(url.replace(/^\s*CLOUDINARY_URL\s*=/, '').replace(/[<>"'\s]/g, ''));
   return m ? { apiKey: m[1]!, apiSecret: m[2]!, cloudName: m[3]! } : null;
 }
 
 const cloud = env.cloudinaryUrl ? parseCloudinaryUrl(env.cloudinaryUrl) : null;
 if (env.cloudinaryUrl && !cloud) console.warn('⚠️  CLOUDINARY_URL không đúng định dạng cloudinary://key:secret@cloud_name');
 
+export const storageMisconfigured = Boolean(env.cloudinaryUrl) && !cloud;
 export const storageDriver = cloud ? 'cloudinary' : 'disk';
 
 /** Chữ ký Cloudinary: sha1 của các tham số sắp xếp theo tên + api_secret */
