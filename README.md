@@ -3,7 +3,7 @@
 <p align="center">Chợ đồ cũ: đăng tin, chat, trả giá và mua bán có giữ tiền hộ.</p>
 <p align="center">
   <a href="https://sangtay.me"><b>sangtay.me</b></a> ·
-  <a href="docs/demo/sang-tay.mp4"><b>Video demo (3 phút)</b></a>
+  <a href="docs/demo/sang-tay.mp4"><b>Video demo (3,5 phút)</b></a>
 </p>
 <p align="center">
   <a href="https://github.com/phuongthuyng/sang-tay/actions/workflows/ci.yml"><img src="https://github.com/phuongthuyng/sang-tay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -11,9 +11,9 @@
 
 [![Người mua và người bán chat, trả giá theo thời gian thực](docs/demo/preview.gif)](docs/demo/sang-tay.mp4)
 
-> **English** – Sang Tay is a full-stack second-hand marketplace for Vietnam: listings, accent-insensitive search, real-time chat with price offers, escrow-style orders, a wallet ledger, disputes and an admin console. TypeScript monorepo with React 19, Express 5, PostgreSQL and Socket.IO. [Live site](https://sangtay.me) · [3-minute demo](docs/demo/sang-tay.mp4)
+> **English** – Sang Tay is a full-stack second-hand marketplace for Vietnam: listings, accent-insensitive search, real-time chat with price offers, escrow-style orders, a wallet ledger, disputes and an admin console. TypeScript monorepo with React 19, Express 5, PostgreSQL and Socket.IO. [Live site](https://sangtay.me) · [3.5-minute demo](docs/demo/sang-tay.mp4)
 
-**Tài khoản dùng thử:** `0909000001` / `sangtay123`. API chạy trên gói miễn phí nên lần mở đầu có thể mất khoảng một phút. Thanh toán trên bản demo là mô phỏng, không có tiền thật.
+**Tài khoản dùng thử:** `0909000001` / `sangtay123`. API chạy trên gói miễn phí nên lần mở đầu có thể mất khoảng một phút. Thanh toán và vận chuyển trên bản demo là mô phỏng, không có tiền thật: thẻ dùng OTP `123456`, người bán mẫu tự gửi hàng sau vài phút và trang đơn có nút tua hành trình.
 
 ## Tính năng
 
@@ -65,6 +65,7 @@ docs              Sơ đồ (mở bằng draw.io), ảnh, video
 - **Tiền và đơn hàng đi cùng một transaction.** Mỗi bước khoá dòng đơn hàng trước khi đổi trạng thái, mọi thay đổi số dư đều ghi vào `wallet_transactions`. Bấm hai lần hoặc hai người cùng mua một món thì chỉ một lệnh thành công.
 - **Thông báo thanh toán gửi trùng không cộng tiền hai lần.** `payment_events` có khoá duy nhất theo nhà cung cấp và mã giao dịch. Tiền về sau khi đơn đã huỷ thì hoàn vào ví.
 - **Đơn không bị treo.** Mỗi trạng thái có hạn xử lý, tác vụ nền tự huỷ, hoàn tiền hoặc hoàn tất khi quá hạn.
+- **Vận đơn là một chuỗi sự kiện có giờ.** Phí giao do máy chủ tính theo vùng và loại hàng. Hành trình được lên lịch lúc tạo vận đơn, nên tiền chỉ tự giải ngân sau khi hàng đã giao. Nối hãng vận chuyển thật thì thay phần lên lịch bằng webhook.
 - **Phiên đăng nhập thu hồi được.** JWT mang số phiên bản, đổi mật khẩu hoặc khoá tài khoản thì token cũ và kết nối Socket.IO đang mở mất hiệu lực.
 - **Một schema cho cả hai phía.** zod trong `packages/shared` kiểm tra dữ liệu ở API và ở form trên web.
 - **Chạy được khi chưa có dịch vụ ngoài.** Không có `DATABASE_URL` thì dùng PGlite, thiếu khoá của dịch vụ nào thì tính năng đó có phương án dự phòng hoặc tự ẩn.
@@ -85,7 +86,7 @@ Mặc định dùng PGlite nên không cần cài database. Để dùng PostgreS
 
 | Lệnh | Việc |
 |---|---|
-| `pnpm test` | 95 test: nghiệp vụ, phân quyền, thanh toán, thao tác đồng thời |
+| `pnpm test` | 104 test: nghiệp vụ, phân quyền, thanh toán, thao tác đồng thời |
 | `pnpm typecheck` | Kiểm tra kiểu toàn bộ monorepo |
 | `pnpm build` | Build API và web |
 
