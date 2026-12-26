@@ -179,7 +179,7 @@ function Composer({ conv, onSent, onMeetup }: { conv: Conversation; onSent: (m: 
         <div className="relative ml-1 flex flex-1 items-end rounded-[22px] bg-subtle">
           <textarea
             ref={inputRef} value={text} rows={1} aria-label="Nội dung tin nhắn" placeholder="Nhắn tin…"
-            onChange={(e) => { setText(e.target.value); if (token) getSocket(token).emit('typing', { conversationId: conv.id, to: conv.other.id }); }}
+            onChange={(e) => { setText(e.target.value); if (token) getSocket(token).emit('typing', { conversationId: conv.id }); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(text); } }}
             className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-4 py-3 text-sm outline-none [field-sizing:content] placeholder:text-fg-3"
           />
