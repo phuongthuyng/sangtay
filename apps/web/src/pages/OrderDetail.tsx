@@ -2,14 +2,15 @@ import { PAYMENT_METHODS, orderStatusLabel, formatDate, formatPrice, formatTime,
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Copy, CreditCard, Loader2, QrCode, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSearchParams, useParams } from 'react-router';
+import { Link, useSearchParams, useParams } from 'react-router';
 import { LoadError } from '@/components/LoadError';
 import { DisputeCard, Timeline } from '@/components/OrderInfo';
+import { ShipmentCard } from '@/components/ShipmentCard';
 import { Breadcrumb } from '@/components/nav';
-import { toastError } from '@/components/Toaster';
 import { Button, Card, Spinner } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useFeatures } from '@/lib/meta';
+import { gatewayPath, usesTestGateway } from '@/lib/payment';
 import { useOrder } from '@/lib/queries';
 import { useTitle } from '@/lib/title';
 import { OrderCard } from './Orders';
@@ -67,14 +68,9 @@ export default function OrderDetail() {
     mutationFn: () => api<{ payUrl: string }>(`/orders/${id}/vnpay`, { body: { client: 'web' } }),
     onSuccess: (r) => { window.location.href = r.payUrl; },
   });
-  const demoPay = useMutation({
-    mutationFn: () => api<Order>(`/orders/${id}/pay`, { method: 'POST' }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orders'] }); },
-    onError: toastError,
-  });
-
   if (error && !o) return <LoadError error={error} onRetry={() => void refetch()} />;
   if (!o) return <div className="flex justify-center py-24"><Spinner /></div>;
+  const test = usesTestGateway(o, features);
   const result = params.get('payment');
   const method = PAYMENT_METHODS.find((m) => m.value === o.paymentMethod);
 
@@ -99,27 +95,24 @@ export default function OrderDetail() {
             <span className="text-price-m text-price">{formatPrice(o.total)}</span>
           </div>
           <p className="flex items-center gap-2 text-caption text-fg-3"><AlertTriangle className="size-4 text-warning" />{o.deadlineAt && `Đơn tự huỷ nếu chưa thanh toán trước ${formatTime(o.deadlineAt)} ${formatDate(o.deadlineAt)}.`}</p>
-          {o.paymentMethod === 'vnpay' && (
+          {!test && o.paymentMethod === 'vnpay' && (
             <div className="space-y-3">
               <p className="text-body-s text-fg-2">Bạn sẽ được chuyển sang cổng VNPay để thanh toán bằng thẻ ATM nội địa, thẻ quốc tế hoặc QR ngân hàng.</p>
               {features?.vnpay && <Button size="lg" icon={<CreditCard className="size-4" />} loading={vnpay.isPending} onClick={() => vnpay.mutate()}>Thanh toán qua VNPay</Button>}
               {vnpay.error && <p className="text-caption text-danger-fg">{vnpay.error instanceof ApiError ? vnpay.error.message : 'Không tạo được liên kết thanh toán'}</p>}
             </div>
           )}
-          {o.paymentMethod === 'bank' && (features?.vietqr
+          {!test && o.paymentMethod === 'bank' && (features?.vietqr
             ? <BankTransferBox o={o} />
             : <p className="flex items-center gap-2 text-body-s text-fg-2"><QrCode className="size-5" />Máy chủ chưa cấu hình tài khoản nhận chuyển khoản.</p>)}
-          {features?.demoPayments && (
-            <div className="rounded-md border border-dashed border-line p-3 text-body-s">
-              <p className="text-fg-3">Chế độ demo: mô phỏng thanh toán thành công mà không cần cổng thật.</p>
-              <Button className="mt-2" size="sm" variant="outline" loading={demoPay.isPending} onClick={() => demoPay.mutate()}>Mô phỏng đã thanh toán</Button>
-            </div>
-          )}
+          {test && <p className="text-body-s text-fg-2">{o.paymentMethod === 'bank' ? 'Quét mã QR hoặc chuyển khoản theo đúng nội dung.' : 'Thanh toán bằng thẻ ATM nội địa, xác thực bằng mã OTP.'} Món đồ được giữ cho bạn đến khi hết hạn.</p>}
+          {test && <Link to={gatewayPath(o.id)} className="inline-block"><Button size="lg" icon={<CreditCard className="size-4" />}>Tiếp tục thanh toán</Button></Link>}
         </Card>
       )}
 
       <OrderCard o={o} />
       {o.dispute && <DisputeCard o={o} />}
+      <ShipmentCard o={o} />
       <Timeline o={o} />
       <Card className="space-y-2.5 p-5 text-sm">
         <h2 className="text-h4">Chi tiết thanh toán</h2>

@@ -1,4 +1,4 @@
-import { CARRIERS, DISPUTE_REASONS, formatMoney, type Order } from '@sangtay/shared';
+import { CARRIERS, DISPUTE_REASONS, formatMoney, PLATFORM_CARRIER, type Order } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Camera, X } from 'lucide-react';
 import { useState } from 'react';
@@ -20,17 +20,27 @@ const detailOf = (e: unknown, key: string) => (e instanceof ApiError ? e.details
 const FormError = ({ error }: { error: unknown }) => (error ? <p className="text-caption text-danger-fg" role="alert">{(error as Error).message}</p> : null);
 
 export function ShipDialog({ o, onClose }: Props) {
+  const [own, setOwn] = useState(!o.shippingService);
   const [carrier, setCarrier] = useState('');
   const [code, setCode] = useState('');
   const send = useOrderAction(o, 'ship', 'Đã báo cho người mua là hàng được gửi', onClose);
   return (
-    <Modal title="Xác nhận đã gửi hàng" onClose={onClose}>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send.mutate({ carrier: carrier || undefined, trackingCode: code || undefined }); }}>
+    <Modal title="Gửi hàng" onClose={onClose}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send.mutate(own ? { carrier: carrier || undefined, trackingCode: code || undefined } : { platform: true }); }}>
         <p className="rounded-md bg-subtle p-3 text-body-s">Gửi đến <b>{o.shippingName}</b> · {o.shippingPhone}<br />{o.shippingAddress}</p>
-        <Field label="Đơn vị vận chuyển"><Select value={carrier} onChange={(e) => setCarrier(e.target.value)}><option value="">Chọn đơn vị</option>{CARRIERS.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-        <Field label="Mã vận đơn" hint="Có mã vận đơn thì bạn dễ chứng minh đã gửi hàng khi có khiếu nại"><Input value={code} maxLength={40} onChange={(e) => setCode(e.target.value)} placeholder="VD: GHN123456789" /></Field>
+        {o.shippingService && (
+          <div role="radiogroup" aria-label="Cách gửi hàng" className="space-y-2">
+            {([[false, `${PLATFORM_CARRIER} đến lấy hàng`, 'Có phiếu gửi để in, hai bên theo dõi được từng chặng'], [true, 'Tôi tự gửi', 'Nhập đơn vị vận chuyển và mã vận đơn']] as const).map(([v, title, hint]) => (
+              <button key={title} type="button" role="radio" aria-checked={own === v} onClick={() => setOwn(v)} className={cn('flex w-full items-center gap-3 rounded-lg border p-3.5 text-left', own === v ? 'border-brand bg-brand-subtle' : 'border-line hover:border-line-strong')}>
+                <Radio checked={own === v} /><span><span className="block text-label-m">{title}</span><span className="block text-body-s text-fg-2">{hint}</span></span>
+              </button>
+            ))}
+          </div>
+        )}
+        {own && <Field label="Đơn vị vận chuyển"><Select value={carrier} onChange={(e) => setCarrier(e.target.value)}><option value="">Chọn đơn vị</option>{CARRIERS.map((c) => <option key={c}>{c}</option>)}</Select></Field>}
+        {own && <Field label="Mã vận đơn" hint="Có mã vận đơn thì bạn dễ chứng minh đã gửi hàng khi có khiếu nại"><Input value={code} maxLength={40} onChange={(e) => setCode(e.target.value)} placeholder="VD: GHN123456789" /></Field>}
         <FormError error={send.error} />
-        <Button block size="lg" type="submit" loading={send.isPending}>Đã gửi hàng</Button>
+        <Button block size="lg" type="submit" loading={send.isPending}>{own ? 'Đã gửi hàng' : 'Tạo vận đơn'}</Button>
       </form>
     </Modal>
   );

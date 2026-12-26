@@ -11,10 +11,11 @@ export function NextStep({ o }: { o: Order }) {
   const buyer = o.role === 'buyer';
   const meetup = o.deliveryMethod === 'meetup';
   const by = o.deadlineAt ? when(o.deadlineAt) : '';
+  const onTheWay = o.shipmentStatus && o.shipmentStatus !== 'delivered' && o.etaAt;
   const text = {
     pending_payment: buyer ? `Thanh toán trước ${by}, quá hạn đơn sẽ tự huỷ.` : `Đang chờ người mua thanh toán, hạn ${by}.`,
     paid: meetup ? `Hai bên hẹn gặp trước ${by}, quá hạn đơn sẽ tự huỷ.` : buyer ? `Người bán cần gửi hàng trước ${by}, quá hạn đơn tự huỷ${o.paymentMethod === 'cod' ? '' : ' và bạn được hoàn tiền'}.` : `Gửi hàng trước ${by}, quá hạn đơn sẽ tự huỷ.`,
-    shipping: buyer ? `Kiểm tra hàng rồi bấm “Đã nhận hàng”. Đơn tự hoàn tất lúc ${by} nếu bạn không phản hồi.` : `Đơn tự hoàn tất lúc ${by} nếu người mua không khiếu nại.`,
+    shipping: onTheWay ? (buyer ? `Dự kiến giao ${formatDate(o.etaAt!)}. Khi nhận hàng, hãy kiểm tra trước khi xác nhận.` : `Dự kiến giao ${formatDate(o.etaAt!)}. Tiền về ví sau khi người mua xác nhận, chậm nhất ${by}.`) : buyer ? `Kiểm tra hàng rồi bấm “Đã nhận hàng”. Đơn tự hoàn tất lúc ${by} nếu bạn không phản hồi.` : `Đơn tự hoàn tất lúc ${by} nếu người mua không khiếu nại.`,
     disputed: o.dispute?.status === 'escalated' ? 'Sang Tay đang xem xét khiếu nại, tiền vẫn được giữ.' : buyer ? `Người bán cần trả lời trước ${by}, quá hạn bạn được hoàn tiền.` : `Trả lời khiếu nại trước ${by}, quá hạn tiền sẽ hoàn cho người mua.`,
     completed: '',
     cancelled: o.cancelReason ? `Lý do: ${o.cancelReason}` : '',

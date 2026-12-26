@@ -1,5 +1,5 @@
 import {
-  CATEGORIES, CATEGORY_FIELDS, CONDITIONS, PROVINCES, WARRANTY_FIELD, categoryBySlug, conditionLabel, formatPrice, formatPriceShort, formatTime, listingInputSchema,
+  CATEGORIES, CATEGORY_FIELDS, canShip, CONDITIONS, PROVINCES, WARRANTY_FIELD, categoryBySlug, conditionLabel, formatPrice, formatPriceShort, formatTime, listingInputSchema,
   type ListingDetail, type ListingInput,
 } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -295,7 +295,7 @@ function Editor({ id }: { id?: string }) {
                 <div className="sm:pt-6"><PriceHint category={f.category} title={f.title} price={price} /></div>
               </div>
               <Toggle leading checked={f.negotiable} onChange={(v) => patch({ negotiable: v })} label="Cho phép người mua trả giá" />
-              <Toggle leading checked={f.allowShipping} onChange={(v) => patch({ allowShipping: v })} label="Bán qua Sang Tay (thanh toán đảm bảo, hỗ trợ giao hàng)" />
+              <Toggle leading checked={f.allowShipping} onChange={(v) => patch({ allowShipping: v })} label={f.category && !canShip(f.category) ? 'Bán qua Sang Tay (thanh toán đảm bảo, hẹn gặp để giao)' : 'Bán qua Sang Tay (thanh toán đảm bảo, hỗ trợ giao hàng)'} />
             </div>
           </Section>
 

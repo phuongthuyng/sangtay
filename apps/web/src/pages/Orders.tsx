@@ -14,6 +14,8 @@ import { toastError } from '@/components/Toaster';
 import { Avatar, Badge, Button, Card, EmptyState, Spinner, } from '@/components/ui';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { useFeatures } from '@/lib/meta';
+import { gatewayPath, usesTestGateway } from '@/lib/payment';
 import { useOrders } from '@/lib/queries';
 
 const TONE: Record<Order['status'], 'warning' | 'info' | 'brand-subtle' | 'success' | 'danger' | 'neutral'> = {
@@ -27,6 +29,7 @@ export function OrderCard({ o }: { o: Order }) {
   const close = () => setDialog(null);
   const cod = o.paymentMethod === 'cod';
   const meetup = o.deliveryMethod === 'meetup';
+  const features = useFeatures();
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) => api(`/orders/${o.id}/${path}`, { method: 'POST', body }),
     onSuccess: () => void qc.invalidateQueries(),
@@ -54,9 +57,9 @@ export function OrderCard({ o }: { o: Order }) {
       {o.status !== 'cancelled' && <div className="px-5 pb-5"><OrderSteps order={o} /></div>}
       <NextStep o={o} />
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
-        {o.role === 'buyer' && o.status === 'pending_payment' && <Link to={`/don-hang/${o.id}`}><Button size="sm">Thanh toán</Button></Link>}
-        {o.role === 'seller' && o.status === 'paid' && <Button size="sm" loading={act.isPending} onClick={() => (meetup ? act.mutate({ path: 'ship' }) : setDialog('ship'))}>{meetup ? 'Đã giao cho người mua' : 'Xác nhận đã gửi hàng'}</Button>}
-        {o.role === 'buyer' && (o.status === 'shipping' || (o.status === 'paid' && meetup)) && <Button size="sm" onClick={() => setDialog('receive')}>Đã nhận hàng</Button>}
+        {o.role === 'buyer' && o.status === 'pending_payment' && <Link to={usesTestGateway(o, features) ? gatewayPath(o.id) : `/don-hang/${o.id}`}><Button size="sm">Thanh toán</Button></Link>}
+        {o.role === 'seller' && o.status === 'paid' && <Button size="sm" loading={act.isPending} onClick={() => (meetup ? act.mutate({ path: 'ship' }) : setDialog('ship'))}>{meetup ? 'Đã giao cho người mua' : 'Gửi hàng'}</Button>}
+        {o.role === 'buyer' && ((o.status === 'shipping' && (!o.shipmentStatus || o.shipmentStatus === 'delivered')) || (o.status === 'paid' && meetup)) && <Button size="sm" onClick={() => setDialog('receive')}>Đã nhận hàng</Button>}
         {(o.status === 'pending_payment' || o.status === 'paid') && <Button size="sm" variant="outline" onClick={() => setDialog('cancel')}>Huỷ đơn</Button>}
         {o.role === 'seller' && o.status === 'shipping' && cod && <Button size="sm" variant="outline" onClick={() => setDialog('cancel')}>Giao không thành công</Button>}
         {o.role === 'buyer' && o.status === 'shipping' && !cod && <Button size="sm" variant="outline" icon={<AlertTriangle className="size-4" />} onClick={() => setDialog('dispute')}>Báo vấn đề</Button>}

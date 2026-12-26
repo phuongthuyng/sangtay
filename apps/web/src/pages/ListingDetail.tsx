@@ -1,4 +1,4 @@
-import { LISTING_STATUS_LABEL, SHIPPING_FEE, categoryBySlug, conditionLabel, formatPhone, formatPrice, formatPriceShort, timeAgo, type Conversation } from '@sangtay/shared';
+import { canShip, shippingQuotes, LISTING_STATUS_LABEL, categoryBySlug, conditionLabel, formatPhone, formatPrice, timeAgo, type Conversation } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, BadgeCheck, Calendar, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, Cog, Cpu, Eye, Flag, Fuel, Gauge, HardDrive,
@@ -181,7 +181,7 @@ function Detail({ id }: { id?: string }) {
             <Card className="space-y-3 p-5">
               <p className="flex items-center gap-2 text-label-m text-success-fg"><ShieldCheck className="size-5" /> Mua qua Sang Tay – Thanh toán đảm bảo</p>
               <ul className="space-y-1.5 text-body-s text-fg-2">
-                {['Tiền được giữ an toàn đến khi bạn nhận & kiểm tra hàng', `Giao hàng toàn quốc, phí ${formatPriceShort(SHIPPING_FEE)}`, 'Hoàn tiền 100% nếu hàng không đúng mô tả'].map((t) => (
+                {['Tiền được giữ an toàn đến khi bạn nhận & kiểm tra hàng', canShip(l.category) ? `Giao hàng toàn quốc, phí từ ${formatPrice(shippingQuotes({ category: l.category, from: l.province, to: l.province })[0]!.fee)}` : 'Hẹn gặp xem hàng rồi mới nhận, không mất phí giao', 'Hoàn tiền 100% nếu hàng không đúng mô tả'].map((t) => (
                   <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" />{t}</li>
                 ))}
               </ul>

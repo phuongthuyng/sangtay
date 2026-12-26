@@ -1,18 +1,19 @@
 import {
-  DELIVERY_METHODS, PAYMENT_METHODS, SHIPPING_FEE, formatMoney, formatPrice, orderInputSchema, serviceFee, voucherDiscount, type DeliveryMethod, type Order, type PaymentMethod,
+  PAYMENT_METHODS, SHIPPING_PROVINCES, ZONE_LABEL, canShip, formatMoney, shippingQuotes, splitAddress, type ShippingService, formatPrice, orderInputSchema, serviceFee, voucherDiscount, type DeliveryMethod, type Order, type PaymentMethod,
 } from '@sangtay/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Lock, MapPin, ShieldCheck, Tag, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { LoadError } from '@/components/LoadError';
 import { Media } from '@/components/Media';
 import { listingHref } from '@/components/ProductCard';
-import { Button, Card, EmptyState, Field, Input, Radio, Spinner, Textarea } from '@/components/ui';
+import { Button, Card, EmptyState, Field, Input, Radio, Select, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useFeatures } from '@/lib/meta';
+import { gatewayPath, usesTestGateway } from '@/lib/payment';
 import { useListing, useOrders, useVouchers } from '@/lib/queries';
 import { useTitle } from '@/lib/title';
 
@@ -29,11 +30,20 @@ function Option({ selected, disabled, onSelect, logo, title, hint, extra }: { se
       className={cn('flex w-full items-center gap-3.5 rounded-lg border p-4 text-left transition disabled:opacity-50', selected ? 'border-brand bg-brand-subtle' : 'border-line hover:border-line-strong')}>
       <Radio checked={selected} />
       {logo}
-      <span className="min-w-0 flex-1"><span className="block text-label-m">{title}</span><span className="block text-body-s text-fg-2">{hint}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-label-m">{title}</span>{hint && <span className="block text-body-s text-fg-2">{hint}</span>}</span>
       {extra && <span className="shrink-0 text-label-m">{extra}</span>}
     </button>
   );
 }
+
+/** Người bán có một ngày chuẩn bị trước khi hàng lên đường */
+const eta = ([from, to]: [number, number]) => {
+  const day = (n: number) => new Date(Date.now() + (n + 1) * 86_400_000).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
+  return from === to ? day(from) : `${day(from)} – ${day(to)}`;
+};
+
+interface Contact { shippingName: string; shippingPhone: string; street: string; area: string; province: string }
+const fullAddress = (c: Contact) => [c.street.trim(), c.area.trim()].filter(Boolean).join(', ');
 
 function VoucherBox({ amount, shippingFee, applied, onApply, disabledReason, error }: { amount: number; shippingFee: number; applied: string; onApply: (code: string) => void; disabledReason?: string; error?: string }) {
   const { data = [] } = useVouchers();
@@ -81,28 +91,41 @@ export default function Checkout() {
   const qc = useQueryClient();
   const { data: l, error: loadError, refetch } = useListing(listingId);
   useTitle('Thanh toán');
-  const lastOrder = useOrders('buyer').data?.find((o) => o.deliveryMethod === 'shipping');
+  const past = useOrders('buyer').data;
+  const saved = useMemo(() => {
+    const seen = new Map<string, Contact>();
+    for (const o of past ?? []) {
+      const a = splitAddress(o.shippingAddress);
+      if (o.deliveryMethod !== 'shipping' || !a.province) continue;
+      const key = [o.shippingName, o.shippingPhone, o.shippingAddress].join('|');
+      if (!seen.has(key)) seen.set(key, { shippingName: o.shippingName, shippingPhone: o.shippingPhone, street: a.detail, area: '', province: a.province });
+    }
+    return [...seen.values()].slice(0, 3);
+  }, [past]);
   const features = useFeatures();
   const available = (m: PaymentMethod) => m === 'cod' || m === 'wallet' || !features || features.demoPayments || (m === 'vnpay' ? features.vnpay : features.vietqr);
   const [chosen, setMethod] = useState<PaymentMethod | null>(null);
   const method = chosen ?? (['vnpay', 'bank', 'cod'] as const).find(available)!;
-  const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
+  const [chosenDelivery, setDelivery] = useState<DeliveryMethod>('shipping');
+  const [service, setService] = useState<ShippingService>('standard');
+  const delivery = l && !canShip(l.category) ? 'meetup' : chosenDelivery;
   const [voucher, setVoucher] = useState('');
-  const [edited, setEdited] = useState<{ shippingName?: string; shippingPhone?: string; shippingAddress?: string }>({});
-  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState(0);
+  const [draft, setDraft] = useState<Partial<Contact> | null>(null);
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const vouchers = useVouchers().data;
 
-  const contact = {
-    shippingName: edited.shippingName ?? lastOrder?.shippingName ?? user?.name ?? '',
-    shippingPhone: edited.shippingPhone ?? lastOrder?.shippingPhone ?? user?.phone ?? '',
-    shippingAddress: edited.shippingAddress ?? lastOrder?.shippingAddress ?? '',
-  };
+  const typing = draft !== null || !saved.length;
+  const contact: Contact = typing
+    ? { shippingName: user?.name ?? '', shippingPhone: user?.phone ?? '', street: '', area: '', province: user?.province ?? '', ...draft }
+    : saved[picked]!;
   const meetup = delivery === 'meetup';
   const voucherCode = method === 'cod' ? undefined : voucher || undefined;
   const body = {
-    listingId, paymentMethod: method, deliveryMethod: delivery, voucherCode, note: note || undefined, ...contact,
+    listingId, paymentMethod: method, deliveryMethod: delivery, voucherCode, note: note || undefined,
+    shippingName: contact.shippingName, shippingPhone: contact.shippingPhone, shippingAddress: fullAddress(contact),
+    shippingProvince: contact.province || undefined, shippingService: service,
     ...(meetup && l && { shippingAddress: `Hẹn gặp tại ${l.district}, ${l.province}` }),
   };
   const order = useMutation({
@@ -117,7 +140,7 @@ export default function Checkout() {
           return;
         } catch { /* rơi xuống trang chi tiết đơn */ }
       }
-      nav(o.status === 'pending_payment' ? `/don-hang/${o.id}` : `/dat-hang-thanh-cong/${o.id}`, { replace: true });
+      nav(features && usesTestGateway(o, features) ? gatewayPath(o.id) : o.status === 'pending_payment' ? `/don-hang/${o.id}` : `/dat-hang-thanh-cong/${o.id}`, { replace: true });
     },
     onError: (e) => setErrors(e instanceof ApiError ? { form: e.message, ...e.details } : { form: 'Có lỗi xảy ra' }),
   });
@@ -127,25 +150,24 @@ export default function Checkout() {
   const blocked = l.seller.id === user?.id ? 'Đây là tin của bạn' : l.status !== 'active' || new Date(l.expiresAt) < new Date() ? 'Món này vừa được bán hoặc không còn hiển thị' : !l.allowShipping ? 'Người bán chỉ bán trực tiếp, chưa nhận đơn qua Sang Tay' : '';
   if (blocked && !order.isSuccess) return <EmptyState icon={<Lock className="size-7" />} title="Không đặt mua được" desc={blocked} action={<Button onClick={() => nav(listingHref(l))}>Xem tin đăng</Button>} />;
   const amount = l.agreedPrice ?? l.price;
-  const shippingFee = meetup ? 0 : SHIPPING_FEE;
+  const quotes = shippingQuotes({ category: l.category, from: l.province, to: contact.province || l.province });
+  const quote = meetup ? undefined : quotes.find((q) => q.service === service);
+  const shippingFee = quote?.fee ?? 0;
   const fee = serviceFee(amount, method);
   const rule = voucherCode && vouchers?.find((v) => v.code === voucherCode);
   const discount = rule ? voucherDiscount(rule, amount, shippingFee) : 0;
   const total = amount + shippingFee + fee - discount;
-  const complete = Boolean(contact.shippingName && contact.shippingPhone && (meetup || contact.shippingAddress));
-  const showForm = editing || !complete;
   const submit = () => {
     const r = orderInputSchema.safeParse(body);
     if (!r.success) {
-      setEditing(true);
+      setDraft((d) => d ?? contact);
       return setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])));
     }
     setErrors({});
     order.mutate();
   };
-  const up = (k: keyof typeof contact) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setEditing(true);
-    setEdited({ ...contact, [k]: e.target.value });
+  const up = (k: keyof Contact) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setDraft({ ...contact, [k]: e.target.value });
     setErrors({});
   };
   const changeDelivery = (d: DeliveryMethod) => { setDelivery(d); setVoucher(''); setErrors({}); };
@@ -164,18 +186,22 @@ export default function Checkout() {
           <Card className="space-y-4 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-h3"><MapPin className="size-5 text-fg-brand" /> {meetup ? 'Người nhận' : 'Địa chỉ nhận hàng'}</h2>
-              {complete && <button type="button" onClick={() => setEditing((v) => !v)} className="text-label-m text-fg-brand">{showForm ? 'Xong' : 'Thay đổi'}</button>}
             </div>
-            {showForm ? (
+            {saved.length > 0 && (
+              <div role="radiogroup" aria-label="Địa chỉ đã dùng" className="space-y-2">
+                {saved.map((a, i) => (
+                  <Option key={i} selected={!typing && picked === i} onSelect={() => { setDraft(null); setPicked(i); setErrors({}); }} title={`${a.shippingName} • ${a.shippingPhone}`} hint={meetup ? '' : `${a.street}, ${a.province}`} />
+                ))}
+                <Option selected={typing} onSelect={() => setDraft((d) => d ?? {})} title={meetup ? 'Người nhận khác' : 'Giao đến địa chỉ khác'} hint="" />
+              </div>
+            )}
+            {typing && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Họ tên người nhận" error={errors.shippingName}><Input autoComplete="name" value={contact.shippingName} onChange={up('shippingName')} /></Field>
                 <Field label="Số điện thoại" error={errors.shippingPhone}><Input autoComplete="tel" value={contact.shippingPhone} onChange={up('shippingPhone')} inputMode="tel" /></Field>
-                {!meetup && <Field className="sm:col-span-2" label="Địa chỉ nhận hàng" error={errors.shippingAddress}><Input autoComplete="street-address" value={contact.shippingAddress} onChange={up('shippingAddress')} placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành" /></Field>}
-              </div>
-            ) : (
-              <div className="rounded-md bg-subtle p-4">
-                <p className="text-label-m">{contact.shippingName} • {contact.shippingPhone}</p>
-                {!meetup && <p className="mt-1 text-sm text-fg-2">{contact.shippingAddress}</p>}
+                {!meetup && <Field label="Tỉnh/Thành phố" error={errors.shippingProvince}><Select value={contact.province} onChange={up('province')}><option value="">Chọn tỉnh/thành</option>{SHIPPING_PROVINCES.map((p) => <option key={p}>{p}</option>)}</Select></Field>}
+                {!meetup && <Field label="Phường/xã, quận/huyện"><Input value={contact.area} maxLength={100} onChange={up('area')} placeholder="VD: Phường 5, Gò Vấp" /></Field>}
+                {!meetup && <Field className="sm:col-span-2" label="Số nhà, tên đường" error={errors.shippingAddress}><Input autoComplete="street-address" maxLength={120} value={contact.street} onChange={up('street')} placeholder="VD: 45 Nguyễn Oanh" /></Field>}
               </div>
             )}
             <Field label="Ghi chú cho người bán (không bắt buộc)"><Textarea rows={2} maxLength={300} className="min-h-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder={meetup ? 'VD: Mình rảnh sau 18h' : 'VD: Giao giờ hành chính, gọi trước khi giao'} /></Field>
@@ -183,10 +209,11 @@ export default function Checkout() {
           <Card className="space-y-3 p-5 sm:p-6">
             <h2 className="text-h3">Phương thức giao hàng</h2>
             <div role="radiogroup" aria-label="Phương thức giao hàng" className="space-y-3">
-              {DELIVERY_METHODS.map((d) => (
-                <Option key={d.value} selected={delivery === d.value} onSelect={() => changeDelivery(d.value)} title={d.label}
-                  hint={d.value === 'meetup' ? `Tự đến xem và nhận hàng tại ${l.district}` : d.hint} extra={d.value === 'meetup' ? 'Miễn phí' : formatPrice(SHIPPING_FEE)} />
+              {quotes.map((q) => (
+                <Option key={q.service} selected={!meetup && service === q.service} onSelect={() => { changeDelivery('shipping'); setService(q.service); }}
+                  title={q.label} hint={`${ZONE_LABEL[q.zone]}${q.bulky ? ', hàng cồng kềnh' : ''} · Dự kiến nhận ${eta(q.days)}`} extra={formatPrice(q.fee)} />
               ))}
+              <Option selected={meetup} onSelect={() => changeDelivery('meetup')} title="Hẹn gặp trực tiếp" hint={`Tự đến xem và nhận hàng tại ${l.district}`} extra="Miễn phí" />
             </div>
           </Card>
           <Card className="space-y-3 p-5 sm:p-6">

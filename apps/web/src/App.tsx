@@ -22,6 +22,8 @@ const Chat = lazy(() => import('@/pages/Chat'));
 const MyListings = lazy(() => import('@/pages/MyListings'));
 const Checkout = lazy(() => import('@/pages/Checkout'));
 const OrderSuccess = lazy(() => import('@/pages/OrderSuccess'));
+const PaymentGateway = lazy(() => import('@/pages/PaymentGateway'));
+const Waybill = lazy(() => import('@/pages/Waybill'));
 const Orders = lazy(() => import('@/pages/Orders'));
 const WalletPage = lazy(() => import('@/pages/Wallet'));
 const Saved = lazy(() => import('@/pages/Saved'));
@@ -81,6 +83,7 @@ export const router = createBrowserRouter([
       { path: '/chat', element: authed(<Chat />) },
       { path: '/chat/:id', element: authed(<Chat />) },
       { path: '/thanh-toan/:listingId', element: authed(<Checkout />) },
+      { path: '/cong-thanh-toan/:id', element: authed(<PaymentGateway />) },
       { path: '/dat-hang-thanh-cong/:id', element: authed(<OrderSuccess />) },
       {
         element: authed(<AccountLayout />),
@@ -96,6 +99,7 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '/don-hang/:id', element: authed(<OrderDetail />) },
+      { path: '/don-hang/:id/van-don', element: authed(<Waybill />) },
       { path: '/quen-mat-khau', element: <ForgotPassword /> },
       { path: '/dat-lai-mat-khau', element: <ResetPassword /> },
       { path: '/an-toan', element: <Safety /> },
