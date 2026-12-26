@@ -1,4 +1,4 @@
-import { BRAND_FIELDS, listingQuerySchema, removeDiacritics, WARRANTY_FIELD, type ListingQuery } from '@sangtay/shared';
+import { BRAND_FIELDS, CATEGORIES, listingQuerySchema, removeDiacritics, slugify, WARRANTY_FIELD, type ListingQuery } from '@sangtay/shared';
 import { and, eq, gte, ilike, inArray, lte, ne, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { notify } from './notify';
@@ -9,8 +9,23 @@ const { listings: L, savedSearches: S, users: U } = schema;
 export const brandSql = sql`coalesce(${sql.join(BRAND_FIELDS.map((f) => sql`${L.attributes}->>${sql.raw(`'${f}'`)}`), sql`, `)})`;
 const warrantySql = sql`${L.attributes}->>${sql.raw(`'${WARRANTY_FIELD}'`)}`;
 
-const textMatch = (q: string) =>
-  removeDiacritics(q).toLowerCase().split(/\s+/).map((w) => w.replace(/[%_]/g, '')).filter(Boolean).map((w) => ilike(L.searchText, `%${w}%`));
+const wordsOf = (q: string) => removeDiacritics(q).toLowerCase().split(/\s+/).map((w) => w.replace(/[%_\\]/g, '')).filter(Boolean);
+const textMatch = (q: string) => wordsOf(q).map((w) => ilike(L.searchText, `%${w}%`));
+
+/** Đúng cụm từ trong tiêu đề, rồi trong danh mục hoặc mô tả, rồi số từ có trong tiêu đề */
+export function relevanceSql(q: string) {
+  const words = wordsOf(q).slice(0, 8);
+  const phrase = words.join(' ');
+  const categories = CATEGORIES.filter((c) => removeDiacritics(c.name).toLowerCase().includes(phrase)).map((c) => c.slug);
+  const title = sql`('-' || ${L.slug} || '-')`;
+  const points = (cond: SQL, n: number) => sql`(case when ${cond} then ${sql.raw(String(n))} else 0 end)`;
+  return sql.join([
+    points(sql`${title} like ${`%-${slugify(phrase)}-%`}`, 40),
+    points(categories.length ? inArray(L.category, categories) : sql`false`, 20),
+    points(sql`(' ' || ${L.searchText}) like ${`% ${phrase}%`}`, 10),
+    ...words.map((w) => points(sql`${title} like ${`%-${slugify(w)}%`}`, 1)),
+  ], sql` + `);
+}
 
 /** Điều kiện lọc dùng chung cho kết quả tìm kiếm và số đếm trên bộ lọc; bỏ qua nhóm lọc nằm trong `skip` */
 export function filterConds(q: ListingQuery, skip: (keyof ListingQuery)[] = []) {

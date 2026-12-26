@@ -78,7 +78,8 @@ export const listingQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
   radiusKm: z.coerce.number().min(1).max(500).optional(),
-  sort: z.enum(sortValues).default('newest'),
+  /** Mặc định: phù hợp nhất khi có từ khoá, mới nhất khi không */
+  sort: z.enum(sortValues).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(60).default(24),
 });

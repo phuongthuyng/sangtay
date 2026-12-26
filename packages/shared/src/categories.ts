@@ -35,6 +35,7 @@ export type Condition = (typeof CONDITIONS)[number]['value'];
 export const conditionLabel = (v: string) => CONDITIONS.find((c) => c.value === v)?.label ?? v;
 
 export const SORTS = [
+  { value: 'relevance', label: 'Phù hợp nhất' },
   { value: 'newest', label: 'Tin mới nhất' },
   { value: 'popular', label: 'Xem nhiều nhất' },
   { value: 'price_asc', label: 'Giá thấp → cao' },

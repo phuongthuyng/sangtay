@@ -232,8 +232,8 @@ export default function Search() {
               <Button variant="outline" className="lg:hidden" icon={<SlidersHorizontal className="size-4" />} onClick={() => setDrawer(true)}>Bộ lọc{active.length > 0 && ` (${active.length})`}</Button>
               <span className="hidden whitespace-nowrap text-body-s text-fg-2 xl:block">Sắp xếp:</span>
               <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
-                <Select value={params.get('sort') ?? 'newest'} onChange={(e) => set({ sort: e.target.value })} className="h-10 text-sm" aria-label="Sắp xếp">
-                  {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                <Select value={params.get('sort') ?? (params.get('q') ? 'relevance' : 'newest')} onChange={(e) => set({ sort: e.target.value })} className="h-10 text-sm" aria-label="Sắp xếp">
+                  {SORTS.filter((s) => s.value !== 'relevance' || params.get('q')).map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </Select>
               </div>
               {([['list', List, 'Dạng danh sách'], ['grid', LayoutGrid, 'Dạng lưới']] as const).map(([l, Icon, label]) => (

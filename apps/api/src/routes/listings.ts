@@ -13,7 +13,7 @@ import { resolveListingLocation } from '../lib/goong';
 import { notify, notifySold } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
 import { activeOnly, countListings, distanceSql, getPublicUser, iso, isOnSale, listCards, topSellers } from '../lib/queries';
-import { brandSql, filterConds, notifySavedSearches } from '../lib/search';
+import { brandSql, filterConds, notifySavedSearches, relevanceSql } from '../lib/search';
 import { addReview } from '../lib/reviews';
 import { moveMoney } from '../lib/wallet';
 
@@ -53,11 +53,13 @@ listingsRouter.get('/', optionalAuth, async (req, res) => {
   const pos = q.lat != null && q.lng != null ? { lat: q.lat, lng: q.lng } : undefined;
   if (pos && q.radiusKm) conds.push(sql`${distanceSql(pos)} <= ${q.radiusKm}`);
   const where = and(...conds);
+  const sort = q.sort ?? (q.q ? 'relevance' : 'newest');
   const orderBy =
-    q.sort === 'price_asc' ? [asc(L.price)]
-      : q.sort === 'price_desc' ? [desc(L.price)]
-        : q.sort === 'popular' ? [desc(L.views)]
-        : q.sort === 'nearest' && pos ? [sql`${distanceSql(pos)} asc nulls last`, desc(L.bumpedAt)]
+    sort === 'price_asc' ? [asc(L.price)]
+      : sort === 'price_desc' ? [desc(L.price)]
+        : sort === 'popular' ? [desc(L.views)]
+        : sort === 'relevance' && q.q ? [sql`${relevanceSql(q.q)} desc`, desc(L.bumpedAt)]
+        : sort === 'nearest' && pos ? [sql`${distanceSql(pos)} asc nulls last`, desc(L.bumpedAt)]
           : [desc(L.bumpedAt)];
   const [items, total] = await Promise.all([
     listCards({ where, orderBy, limit: q.pageSize, offset: (q.page - 1) * q.pageSize, viewerId: req.user?.id, pos }),

@@ -44,6 +44,12 @@ describe('Tin đăng', () => {
     const r = await request(app).get('/api/listings').query({ q: 'tu lanh' });
     expect(r.body.items.some((i: { title: string }) => i.title.includes('Tủ lạnh'))).toBe(true);
   });
+  it('có từ khoá thì tin đúng cụm từ hoặc đúng danh mục đứng trước tin chỉ trùng từng từ', async () => {
+    const titles = async (q: string) => (await request(app).get('/api/listings').query({ q })).body.items as { title: string; category: string }[];
+    expect((await titles('may anh'))[0]!.category).toBe('dien-tu');
+    expect((await titles('xe đạp'))[0]!.title.toLowerCase()).toContain('xe đạp');
+    expect((await titles("50% \\ 'or'")).length).toBeGreaterThanOrEqual(0);
+  });
   it('lọc theo giá và sắp xếp tăng dần', async () => {
     const r = await request(app).get('/api/listings').query({ minPrice: 1_000_000, maxPrice: 5_000_000, sort: 'price_asc' });
     const prices = r.body.items.map((i: { price: number }) => i.price);
