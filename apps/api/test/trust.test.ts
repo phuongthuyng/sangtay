@@ -18,7 +18,7 @@ const post = (who: string, path: string, body: object = {}) => request(app).post
 const setStatus = (who: string, id: string, body: object) => request(app).patch(`/api/listings/${id}/status`).set(as(who)).send(body);
 const queue = async () => (await get('anh', '/admin/queue')).body as AdminQueue;
 const balance = async (who: string) => (await get(who, '/wallet')).body.balance as number;
-const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM' };
+const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM', shippingProvince: 'TP.HCM' };
 const login = (identifier: string) => request(app).post('/api/auth/login').send({ identifier, password: 'sangtay123' });
 
 beforeAll(async () => {

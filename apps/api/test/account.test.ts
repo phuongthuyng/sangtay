@@ -117,7 +117,7 @@ describe('Xoá tài khoản', () => {
     const buyer = await register('0901110008');
     const listing = (await request(app).post('/api/listings').set(as(seller.token)).send(bike)).body.id as string;
     const order = await request(app).post('/api/orders').set(as(buyer.token)).send({
-      listingId: listing, paymentMethod: 'cod', shippingName: 'Người Mua', shippingPhone: '0901110008', shippingAddress: '12 Lê Lợi, Quận 1, TP.HCM',
+      listingId: listing, paymentMethod: 'cod', shippingName: 'Người Mua', shippingPhone: '0901110008', shippingAddress: '12 Lê Lợi, Quận 1, TP.HCM', shippingProvince: 'TP.HCM',
     });
     expect(order.status).toBe(201);
     for (const who of [seller, buyer]) {

@@ -30,12 +30,14 @@ export async function notifySold(listingId: string, buyerId?: string) {
   if (l) await notify(saved.map((f) => f.id).filter((id) => id !== buyerId), { type: 'listing', title: 'Món bạn lưu đã được bán', body: `${l.title}. Xem các tin tương tự`, link: `/tim-kiem?category=${l.category}` });
 }
 
-type OrderEvent = 'new' | 'paid' | 'shipped' | 'completed' | 'cancelled' | 'disputed' | 'dispute_rejected' | 'refunded';
+type OrderEvent = 'new' | 'paid' | 'shipped' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled' | 'disputed' | 'dispute_rejected' | 'refunded';
 
 const COPY: Record<OrderEvent, { to: 'buyer' | 'seller' | 'both'; headline: string; detail: (title: string, cod: boolean) => string }> = {
   new: { to: 'seller', headline: 'Bạn có đơn hàng mới', detail: (t) => `Có người vừa đặt mua "${t}" qua Sang Tay. Hãy chuẩn bị hàng và xác nhận gửi khi đơn đã được thanh toán.` },
   paid: { to: 'both', headline: 'Đơn hàng đã được thanh toán', detail: (t) => `Sang Tay đã nhận tiền cho "${t}" và giữ hộ đến khi người mua xác nhận đã nhận hàng.` },
   shipped: { to: 'buyer', headline: 'Người bán đã gửi hàng', detail: (t) => `"${t}" đang trên đường tới bạn. Hãy kiểm tra hàng rồi bấm "Đã nhận hàng" để hoàn tất.` },
+  out_for_delivery: { to: 'buyer', headline: 'Đơn hàng đang được giao', detail: (t, cod) => `Shipper đang giao "${t}" tới bạn. ${cod ? 'Hãy chuẩn bị tiền mặt và để ý điện thoại.' : 'Hãy để ý điện thoại.'}` },
+  delivered: { to: 'both', headline: 'Giao hàng thành công', detail: (t) => `"${t}" đã được giao. Người mua có 3 ngày để kiểm tra, xác nhận đã nhận hoặc báo vấn đề.` },
   completed: { to: 'seller', headline: 'Đơn hàng hoàn tất', detail: (t, cod) => `"${t}" đã giao xong.${cod ? '' : ' Tiền hàng đã được cộng vào ví Sang Tay của bạn.'}` },
   cancelled: { to: 'both', headline: 'Đơn hàng đã bị huỷ', detail: (t, cod) => `Đơn mua "${t}" đã bị huỷ.${cod ? '' : ' Nếu đã thanh toán, tiền được hoàn vào ví Sang Tay của người mua.'}` },
   disputed: { to: 'seller', headline: 'Người mua gửi khiếu nại', detail: (t) => `Người mua báo có vấn đề với "${t}". Hãy trả lời trong 3 ngày, quá hạn tiền sẽ được hoàn cho người mua.` },

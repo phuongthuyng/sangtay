@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { districtCoords, ORDER_DEADLINE_HOURS, removeDiacritics, serviceFee, SHIPPING_FEE, slugify } from '@sangtay/shared';
+import { districtCoords, ORDER_DEADLINE_HOURS, removeDiacritics, serviceFee, shippingQuotes, slugify } from '@sangtay/shared';
 import { eq, sql } from 'drizzle-orm';
 import { env } from '../env';
 import { hashPassword } from '../lib/auth';
@@ -101,11 +101,14 @@ export async function seed({ quiet = false } = {}) {
     const l = LISTINGS[o.listing]!;
     const buyer = USERS.find((u) => u.key === o.buyer)!;
     const fee = serviceFee(l.price, o.method);
+    const seller = USERS.find((u) => u.key === l.seller)!;
+    const shippingFee = shippingQuotes({ category: l.category, from: seller.province, to: buyer.province })[0]?.fee ?? 0;
     const open = o.status !== 'completed';
     const [order] = await db.insert(schema.orders).values({
       code: `ST${String(24_000_000 + n * 137)}`, listingId: listingIds[o.listing]!, buyerId: userIds[o.buyer]!,
-      sellerId: userIds[l.seller]!, status: o.status, paymentMethod: o.method, amount: l.price, shippingFee: SHIPPING_FEE,
-      serviceFee: fee, total: l.price + SHIPPING_FEE + fee, shippingName: buyer.name, shippingPhone: buyer.phone,
+      sellerId: userIds[l.seller]!, status: o.status, paymentMethod: o.method, amount: l.price, shippingFee,
+      deliveryMethod: shippingFee ? 'shipping' : 'meetup',
+      serviceFee: fee, total: l.price + shippingFee + fee, shippingName: buyer.name, shippingPhone: buyer.phone,
       shippingAddress: `${12 + n * 7} Nguyễn Thị Thập, ${buyer.district}, ${buyer.province}`, createdAt: hoursAgo(o.hoursAgo),
       paidAt: o.method === 'cod' ? null : hoursAgo(o.hoursAgo - 0.1), paymentRef: o.method === 'vnpay' ? `1456${7890 + n}` : null,
       listingTitle: l.title, listingImage: await seedImageUrl(`listings/${listingPhotos(o.listing)[0]}`), deadlineAt: open ? hoursFromNow(ORDER_DEADLINE_HOURS.confirm) : null,

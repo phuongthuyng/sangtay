@@ -18,7 +18,7 @@ const post = (who: string, path: string, body: object = {}) => request(app).post
 const wallet = async (who: string) => (await get(who, '/wallet')).body as Wallet;
 const order = async (who: string, id: string) => (await get(who, `/orders/${id}`)).body as Order;
 const listingStatus = async (id: string) => (await request(app).get(`/api/listings/${id}`)).body.status as string;
-const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM' };
+const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM', shippingProvince: 'TP.HCM' };
 
 /** Đơn của Lan mua một món của Hùng */
 async function buy(paymentMethod: string, extra: object = {}): Promise<Order> {

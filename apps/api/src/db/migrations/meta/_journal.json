@@ -78,6 +78,20 @@
       "when": 1798201546268,
       "tag": "0010_drop_push_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798319259219,
+      "tag": "0011_shipments",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798319561538,
+      "tag": "0012_freeship_description",
+      "breakpoints": true
     }
   ]
 }

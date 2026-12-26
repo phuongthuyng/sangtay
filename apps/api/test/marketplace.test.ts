@@ -13,7 +13,7 @@ const login = async (phone: string) => (await request(app).post('/api/auth/login
 const as = (who: string) => ({ authorization: `Bearer ${tokens[who]}` });
 const get = (who: string, path: string) => request(app).get(`/api${path}`).set(as(who));
 const post = (who: string, path: string, body: object = {}) => request(app).post(`/api${path}`).set(as(who)).send(body);
-const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM' };
+const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM', shippingProvince: 'TP.HCM' };
 const notesOf = async (who: string) => (await get(who, '/notifications')).body as AppNotification[];
 
 beforeAll(async () => {
@@ -59,7 +59,7 @@ describe('Trả giá trong chat', () => {
     expect((await get('lan', `/listings/${ids[0]}`)).body.agreedPrice).toBe(17_500_000);
     expect((await get('khoa', `/listings/${ids[0]}`)).body.agreedPrice).toBeNull();
     const o = await post('lan', '/orders', { listingId: ids[0], paymentMethod: 'cod', ...address });
-    expect(o.body).toMatchObject({ amount: 17_500_000, shippingFee: 30_000, serviceFee: 0, total: 17_530_000 });
+    expect(o.body).toMatchObject({ amount: 17_500_000, shippingFee: 38_000, serviceFee: 0, total: 17_538_000 });
   });
 });
 
@@ -70,7 +70,7 @@ describe('Mã giảm giá và cách nhận hàng', () => {
     expect((await buy(5, 'sangtay1', 'cod')).status).toBe(400);
     expect((await buy(5, 'KHONGCO')).status).toBe(400);
     const a = await buy(5, 'sangtay1');
-    expect(a.body).toMatchObject({ amount: 17_900_000, discount: 50_000, voucherCode: 'SANGTAY1', total: 17_930_000 });
+    expect(a.body).toMatchObject({ amount: 17_900_000, discount: 50_000, voucherCode: 'SANGTAY1', total: 17_938_000 });
     expect((await buy(18, 'SANGTAY1')).status).toBe(400);
     expect((await get('khoa', `/listings/${ids[18]}`)).body.status).toBe('active');
     await post('lan', `/orders/${a.body.id}/cancel`);

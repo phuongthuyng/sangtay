@@ -6,7 +6,8 @@ import { env, features } from './env';
 import { createApp } from './app';
 import { storageDriver } from './lib/storage';
 import { expirePromotions } from './lib/listings';
-import { runOrderDeadlines } from './lib/orders';
+import { runOrderDeadlines, shipForDemoSellers } from './lib/orders';
+import { notifyShipments } from './lib/shipments';
 import { attachRealtime } from './realtime';
 import { addPastSales, keepDemoFresh } from './seed/demo';
 
@@ -30,7 +31,7 @@ server.listen(env.port, () => {
   console.log(`🛒 Sang Tay API chạy tại http://localhost:${env.port} (DB: ${dbDriver}, ảnh: ${storageDriver}, tích hợp: ${f})`);
 });
 
-const sweep = () => void Promise.all([runOrderDeadlines(), expirePromotions(), keepDemoFresh()]).catch((e) => console.error('sweep', e));
+const sweep = () => void Promise.all([runOrderDeadlines(), expirePromotions(), keepDemoFresh(), notifyShipments(), shipForDemoSellers()]).catch((e) => console.error('sweep', e));
 sweep();
 const timer = setInterval(sweep, 5 * 60_000);
 

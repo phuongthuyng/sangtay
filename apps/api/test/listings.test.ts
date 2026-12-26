@@ -19,7 +19,7 @@ const post = (who: string, path: string, body: object = {}) => request(app).post
 const setStatus = (who: string, id: string, body: object) => request(app).patch(`/api/listings/${id}/status`).set(as(who)).send(body);
 const detail = async (who: string, id: string) => (await get(who, `/listings/${id}`)).body as ListingDetail;
 const daysAgo = (d: number) => new Date(Date.now() - d * 24 * 3_600_000);
-const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM' };
+const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM', shippingProvince: 'TP.HCM' };
 
 beforeAll(async () => {
   const s = await seed({ quiet: true });

@@ -1,3 +1,4 @@
+import type { ShipmentStatus, ShippingService } from './shipping';
 import type { Category } from './categories';
 
 export type ListingStatus = 'active' | 'reserved' | 'sold' | 'hidden' | 'expired';
@@ -167,13 +168,21 @@ export interface Order {
   counterpart: Pick<PublicUser, 'id' | 'name' | 'avatarUrl'>;
   carrier: string | null;
   trackingCode: string | null;
+  shippingService: ShippingService | null;
+  /** Ngày giao dự kiến theo hành trình vận đơn */
+  etaAt: string | null;
+  /** Chặng mới nhất của vận đơn; null khi người bán tự gửi */
+  shipmentStatus: ShipmentStatus | null;
   cancelReason: string | null;
   /** Đến giờ này hệ thống tự xử lý bước tiếp theo: huỷ đơn, hoàn tất hoặc hoàn tiền */
   deadlineAt: string | null;
   dispute: OrderDispute | null;
   /** Chỉ có khi xem chi tiết một đơn */
   events?: OrderEvent[];
+  shipment?: ShipmentEvent[];
 }
+
+export interface ShipmentEvent { status: ShipmentStatus; place: string; at: string }
 
 export interface OrderDispute {
   reason: string;

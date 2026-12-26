@@ -14,7 +14,7 @@ let ids: string[] = [];
 
 const as = (who: string) => ({ authorization: `Bearer ${tokens[who]}` });
 const post = (who: string, path: string, body: object = {}) => request(app).post(`/api${path}`).set(as(who)).send(body);
-const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM' };
+const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM', shippingProvince: 'TP.HCM' };
 const statusOf = async (id: string) => (await db.select().from(L).where(eq(L.id, id)))[0]!.status;
 
 beforeAll(async () => {
@@ -31,7 +31,7 @@ beforeAll(async () => {
 describe('Tin bị gỡ khi đang có đơn', () => {
   it('huỷ đơn không đưa tin vi phạm lên lại', async () => {
     const id = ids[10]!;
-    const order = await post('lan', '/orders', { listingId: id, paymentMethod: 'cod', ...address });
+    const order = await post('lan', '/orders', { listingId: id, paymentMethod: 'cod', deliveryMethod: 'meetup', ...address });
     expect(order.status).toBe(201);
     await post('lan', `/listings/${id}/report`, { reason: 'fake' });
     const report = (await request(app).get('/api/admin/queue').set(as('anh'))).body.reports.find((r: { listing: { id: string } | null }) => r.listing?.id === id);

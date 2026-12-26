@@ -19,7 +19,7 @@ let ids: string[] = [];
 
 const as = (who: string) => ({ authorization: `Bearer ${tokens[who]}` });
 const post = (who: string, path: string, body: object = {}) => request(app).post(`/api${path}`).set(as(who)).send(body);
-const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM' };
+const address = { shippingName: 'Lê Thị Lan', shippingPhone: '0938000003', shippingAddress: '12 Nguyễn Xí, Bình Thạnh, TP.HCM', shippingProvince: 'TP.HCM' };
 
 beforeAll(async () => {
   const s = await seed({ quiet: true });
@@ -69,12 +69,12 @@ describe('Đặt mua cùng lúc với đổi trạng thái tin', () => {
   it('tin đang giữ cho đơn không bị mở bán lại', async () => {
     const id = ids[14]!;
     const [order] = await Promise.all([
-      post('lan', '/orders', { listingId: id, paymentMethod: 'cod', ...address }),
+      post('lan', '/orders', { listingId: id, paymentMethod: 'cod', deliveryMethod: 'meetup', ...address }),
       ...Array.from({ length: 5 }, () => request(app).patch(`/api/listings/${id}/status`).set(as('hung')).send({ status: 'active' })),
     ]);
     expect(order!.status).toBe(201);
     expect((await db.select().from(L).where(eq(L.id, id)))[0]!.status).toBe('reserved');
-    expect((await post('khoa', '/orders', { listingId: id, paymentMethod: 'cod', ...address })).status).toBe(409);
+    expect((await post('khoa', '/orders', { listingId: id, paymentMethod: 'cod', deliveryMethod: 'meetup', ...address })).status).toBe(409);
     expect(await db.select().from(O).where(and(eq(O.listingId, id), eq(O.status, 'paid')))).toHaveLength(1);
   });
 });

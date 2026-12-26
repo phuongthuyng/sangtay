@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES, CONDITIONS, SORTS } from './categories';
+import { SHIPPING_PROVINCES } from './shipping';
 
 const phoneVN = z.string().trim().regex(/^(0|\+84)(3|5|7|8|9)\d{8}$/, 'Số điện thoại không hợp lệ');
 const imageUrl = z.string().min(1).max(500).refine((u) => /^(https:\/\/|\/uploads\/)/.test(u), 'Ảnh không hợp lệ');
@@ -207,10 +208,12 @@ export const orderInputSchema = z.object({
   shippingName: z.string().trim().min(2, 'Nhập họ tên người nhận').max(80),
   shippingPhone: phoneVN,
   shippingAddress: z.string().trim().min(8, 'Nhập địa chỉ nhận hàng').max(250),
+  shippingProvince: z.enum(SHIPPING_PROVINCES as [string, ...string[]], 'Chọn tỉnh/thành').optional(),
+  shippingService: z.enum(['standard', 'express']).optional(),
   note: z.string().trim().max(300).optional(),
   deliveryMethod: z.enum(['shipping', 'meetup']).optional(),
   voucherCode: z.string().trim().toUpperCase().max(30).optional(),
-});
+}).refine((o) => o.deliveryMethod === 'meetup' || o.shippingProvince, { path: ['shippingProvince'], message: 'Chọn tỉnh/thành' });
 export type OrderInput = z.infer<typeof orderInputSchema>;
 
 export const googleLoginSchema = z.object({ idToken: z.string().min(20, 'Thiếu Google ID token') });
@@ -243,8 +246,6 @@ export const DELIVERY_METHODS = [
 ] as const;
 export type DeliveryMethod = (typeof DELIVERY_METHODS)[number]['value'];
 
-/** Phí cố định cho bản demo */
-export const SHIPPING_FEE = 30_000;
 /** Phí bảo vệ người mua. COD không có vì Sang Tay không giữ tiền của đơn đó */
 export const serviceFee = (amount: number, method?: PaymentMethod) =>
   method === 'cod' ? 0 : Math.min(Math.round(amount * 0.01 / 1000) * 1000, 50_000);
@@ -254,8 +255,10 @@ export const ORDER_DEADLINE_HOURS = {
   pay: 0.5,
   ship: 72,
   meet: 168,
-  /** Từ lúc gửi hàng đến lúc tự hoàn tất */
+  /** Từ lúc gửi hàng đến lúc tự hoàn tất, khi người bán tự gửi */
   confirm: 168,
+  /** Từ lúc giao thành công đến lúc tự hoàn tất, khi có hành trình vận đơn */
+  confirmDelivered: 72,
   confirmMeetup: 72,
   /** Người bán trả lời khiếu nại */
   disputeReply: 72,
@@ -264,9 +267,13 @@ export const ORDER_DEADLINE_HOURS = {
 export const CARRIERS = ['Giao Hàng Nhanh', 'Giao Hàng Tiết Kiệm', 'Viettel Post', 'J&T Express', 'SPX Express', 'VNPost', 'Tự giao'] as const;
 
 export const shipInputSchema = z.object({
+  /** Để Sang Tay tạo vận đơn và cho đơn vị vận chuyển đến lấy hàng */
+  platform: z.boolean().optional(),
   carrier: z.enum(CARRIERS).optional(),
   trackingCode: z.string().trim().max(40).optional(),
 });
+
+export const testPaymentSchema = z.object({ otp: z.string().trim().max(10).optional() });
 
 export const cancelInputSchema = z.object({ reason: z.string().trim().max(200).optional() });
 

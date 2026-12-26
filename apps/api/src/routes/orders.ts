@@ -1,5 +1,5 @@
 import {
-  cancelInputSchema, disputeInputSchema, disputeReplySchema, orderInputSchema, reviewInputSchema, serviceFee, shipInputSchema, SHIPPING_FEE,
+  cancelInputSchema, disputeInputSchema, disputeReplySchema, orderInputSchema, reviewInputSchema, serviceFee, shipInputSchema, shippingQuotes, splitAddress, TEST_OTP, testPaymentSchema,
 } from '@sangtay/shared';
 import { asc, eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
@@ -12,7 +12,7 @@ import { badRequest, forbidden, HttpError, notFound, param, parse } from '../lib
 import { notifyOrder } from '../lib/notify';
 import { getAgreedPrice } from '../lib/offers';
 import {
-  cancelOrder, completeOrder, createdOrder, getOrder, loadOrders, markOrderPaid, openDispute, replyDispute, shipOrder, withdrawDispute,
+  cancelOrder, completeOrder, createdOrder, getOrder, loadOrders, markOrderPaid, openDispute, replyDispute, shipOrder, skipToNextStop, withdrawDispute,
 } from '../lib/orders';
 import { clientIp } from '../lib/rateLimit';
 import { addReview } from '../lib/reviews';
@@ -64,7 +64,10 @@ ordersRouter.post('/', async (req, res) => {
     if (!l.allowShipping) throw badRequest('Người bán chưa bật mua qua Sang Tay cho tin này — hãy chat để giao dịch trực tiếp');
     const amount = (await getAgreedPrice(tx, l, userId)) ?? l.price;
     const deliveryMethod = input.deliveryMethod ?? 'shipping';
-    const shippingFee = deliveryMethod === 'meetup' ? 0 : SHIPPING_FEE;
+    const service = input.shippingService ?? 'standard';
+    const quote = deliveryMethod === 'meetup' ? null : shippingQuotes({ category: l.category, from: l.province, to: input.shippingProvince! }).find((q) => q.service === service);
+    if (deliveryMethod === 'shipping' && !quote) throw badRequest('Món này chỉ nhận trực tiếp, không gửi qua đơn vị vận chuyển được');
+    const shippingFee = quote?.fee ?? 0;
     const fee = serviceFee(amount, input.paymentMethod);
     const prepaid = input.paymentMethod === 'wallet';
     const discount = input.voucherCode ? await applyVoucher(tx, { code: input.voucherCode, userId, amount, shippingFee }) : 0;
@@ -74,7 +77,8 @@ ordersRouter.post('/', async (req, res) => {
       status: prepaid || input.paymentMethod === 'cod' ? 'paid' : 'pending_payment', paidAt: prepaid ? new Date() : null, paymentMethod: input.paymentMethod,
       amount, shippingFee, serviceFee: fee, discount, voucherCode: discount ? input.voucherCode : null, deliveryMethod,
       total: amount + shippingFee + fee - discount,
-      shippingName: input.shippingName, shippingPhone: input.shippingPhone, shippingAddress: input.shippingAddress,
+      shippingName: input.shippingName, shippingPhone: input.shippingPhone, shippingService: quote?.service ?? null,
+      shippingAddress: quote ? `${splitAddress(input.shippingAddress).detail}, ${input.shippingProvince}` : input.shippingAddress,
       note: input.note ?? null, listingTitle: l.title, listingImage: image?.url ?? null,
     }).returning();
     await createdOrder(tx, o!);
@@ -117,18 +121,26 @@ ordersRouter.get('/:id/bank-transfer', async (req, res) => {
 });
 
 /**
- * Chỉ dùng khi DEMO_PAYMENTS bật (chưa có cổng thanh toán thật): giả lập "đã nhận tiền".
+ * Cổng thử nghiệm, chỉ chạy khi DEMO_PAYMENTS bật (chưa có cổng thanh toán thật). Thẻ cần đúng mã OTP thử nghiệm.
  * Khi chạy thật, đơn chuyển sang "đã thanh toán" qua VNPay IPN hoặc webhook đối soát chuyển khoản.
  */
 ordersRouter.post('/:id/pay', async (req, res) => {
   if (!features().demoPayments) throw forbidden('Đơn hàng sẽ tự cập nhật khi cổng thanh toán xác nhận');
   const o = await pendingOrder(req);
-  await markOrderPaid(o.id, { provider: o.paymentMethod === 'bank' ? 'bank' : 'vnpay', ref: `DEMO-${o.id}`, amount: o.total, payload: { demo: true } });
+  const { otp } = parse(testPaymentSchema, req.body ?? {});
+  if (o.paymentMethod === 'vnpay' && otp !== TEST_OTP) throw badRequest('Mã OTP không đúng', { otp: 'Mã OTP không đúng' });
+  await markOrderPaid(o.id, { provider: o.paymentMethod === 'bank' ? 'bank' : 'vnpay', ref: `TEST${o.code.slice(2)}`, amount: o.total, payload: { demo: true } });
   res.json(await getOrder(me(req).id, o.id));
 });
 
 ordersRouter.post('/:id/ship', async (req, res) => {
   await shipOrder(param(req, 'id'), me(req).id, parse(shipInputSchema, req.body ?? {}));
+  res.json(await getOrder(me(req).id, param(req, 'id')));
+});
+
+ordersRouter.post('/:id/shipment/next', async (req, res) => {
+  if (!features().demoPayments) throw forbidden();
+  await skipToNextStop(param(req, 'id'), me(req).id);
   res.json(await getOrder(me(req).id, param(req, 'id')));
 });
 

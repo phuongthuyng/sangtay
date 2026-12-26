@@ -84,16 +84,16 @@ describe('Chat & mua hàng', () => {
   it('thanh toán VNPay: tạo URL có chữ ký, Return URL hợp lệ → đơn đã thanh toán, giữ tiền đến khi nhận hàng', async () => {
     const listing = (await request(app).get('/api/listings').query({ q: 'macbook air m2' })).body.items[0];
     const order = await request(app).post('/api/orders').set('authorization', `Bearer ${token}`).send({
-      listingId: listing.id, paymentMethod: 'vnpay', shippingName: 'Minh Anh', shippingPhone: '0909000001', shippingAddress: '12 Nguyễn Thị Thập, Quận 7, TP.HCM',
+      listingId: listing.id, paymentMethod: 'vnpay', shippingName: 'Minh Anh', shippingPhone: '0909000001', shippingAddress: '12 Nguyễn Thị Thập, Quận 7, TP.HCM', shippingProvince: 'TP.HCM',
     });
     expect(order.status).toBe(201);
     expect(order.body.status).toBe('pending_payment');
-    expect(order.body.total).toBe(listing.price + 30_000 + 50_000);
+    expect(order.body.total).toBe(listing.price + 38_000 + 50_000);
     expect(order.body.code).toMatch(/^ST\d{8}$/);
 
     // tin đã được giữ cho người mua
     const again = await request(app).post('/api/orders').set('authorization', `Bearer ${otherToken}`).send({
-      listingId: listing.id, paymentMethod: 'cod', shippingName: 'Người Mua', shippingPhone: '0901234567', shippingAddress: '1 Lê Lợi, Quận 1, TP.HCM',
+      listingId: listing.id, paymentMethod: 'cod', shippingName: 'Người Mua', shippingPhone: '0901234567', shippingAddress: '1 Lê Lợi, Quận 1, TP.HCM', shippingProvince: 'TP.HCM',
     });
     expect(again.status).toBe(409);
 
@@ -135,7 +135,7 @@ describe('Chat & mua hàng', () => {
   it('chuyển khoản VietQR: trả mã QR, webhook đúng nội dung + đủ tiền → đã thanh toán', async () => {
     const listing = (await request(app).get('/api/listings').query({ q: 'tai nghe sony' })).body.items[0];
     const order = (await request(app).post('/api/orders').set('authorization', `Bearer ${otherToken}`).send({
-      listingId: listing.id, paymentMethod: 'bank', shippingName: 'Người Mua', shippingPhone: '0901234567', shippingAddress: '1 Lê Lợi, Quận 1, TP.HCM',
+      listingId: listing.id, paymentMethod: 'bank', shippingName: 'Người Mua', shippingPhone: '0901234567', shippingAddress: '1 Lê Lợi, Quận 1, TP.HCM', shippingProvince: 'TP.HCM',
     })).body;
     const qr = await request(app).get(`/api/orders/${order.id}/bank-transfer`).set('authorization', `Bearer ${otherToken}`);
     expect(qr.body.content).toBe(order.code);

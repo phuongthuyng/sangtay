@@ -1,4 +1,4 @@
-import { removeDiacritics, serviceFee, SHIPPING_FEE, slugify } from '@sangtay/shared';
+import { removeDiacritics, serviceFee, shippingQuotes, slugify } from '@sangtay/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { PAST_SALES, USERS } from './data';
@@ -40,9 +40,10 @@ export async function addPastSales() {
       ]);
 
       const fee = serviceFee(s.price, 'cod');
+      const shippingFee = shippingQuotes({ category: like.category, from: like.province, to: buyer.province })[0]?.fee ?? 0;
       const [order] = await tx.insert(O).values({
-        code, listingId: sold!.id, buyerId, sellerId, status: 'completed', paymentMethod: 'cod', amount: s.price, shippingFee: SHIPPING_FEE, serviceFee: fee,
-        total: s.price + SHIPPING_FEE + fee, shippingName: buyer.name, shippingPhone: buyer.phone, shippingAddress: `${15 + n * 6} Lê Lợi, ${buyer.district}, ${buyer.province}`,
+        code, listingId: sold!.id, buyerId, sellerId, status: 'completed', paymentMethod: 'cod', amount: s.price, shippingFee, deliveryMethod: shippingFee ? 'shipping' : 'meetup', serviceFee: fee,
+        total: s.price + shippingFee + fee, shippingName: buyer.name, shippingPhone: buyer.phone, shippingAddress: `${15 + n * 6} Lê Lợi, ${buyer.district}, ${buyer.province}`,
         listingTitle: s.title, listingImage: photos[0]?.url ?? null, createdAt: at(0), updatedAt: at(52),
       }).returning({ id: O.id });
       await tx.insert(E).values([

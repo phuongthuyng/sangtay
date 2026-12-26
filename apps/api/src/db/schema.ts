@@ -187,6 +187,8 @@ export const orders = pgTable('orders', {
   listingImage: text('listing_image'),
   carrier: text('carrier'),
   trackingCode: text('tracking_code'),
+  shippingService: text('shipping_service', { enum: ['standard', 'express'] }),
+  etaAt: timestamp('eta_at', { withTimezone: true }),
   cancelReason: text('cancel_reason'),
   deadlineAt: timestamp('deadline_at', { withTimezone: true }),
   createdAt: createdAt(),
@@ -201,6 +203,16 @@ export const orderEvents = pgTable('order_events', {
   note: text('note'),
   createdAt: createdAt(),
 }, (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)]);
+
+/** Hành trình vận đơn. Các chặng được lên lịch khi tạo vận đơn, chặng nào đến giờ thì mới hiển thị */
+export const shipmentEvents = pgTable('shipment_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: ['created', 'picked_up', 'arrived', 'in_transit', 'out_for_delivery', 'delivered', 'returned'] }).notNull(),
+  place: text('place').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+  notified: boolean('notified').notNull().default(false),
+}, (t) => [index('shipment_events_order_idx').on(t.orderId, t.at), index('shipment_events_due_idx').on(t.at).where(sql`not notified`)]);
 
 export const disputes = pgTable('disputes', {
   orderId: uuid('order_id').primaryKey().references(() => orders.id, { onDelete: 'cascade' }),
