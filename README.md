@@ -3,7 +3,7 @@
 <p align="center">Chợ đồ cũ: đăng tin, chat, trả giá và mua bán có giữ tiền hộ.</p>
 <p align="center">
   <a href="https://sangtay.me"><b>sangtay.me</b></a> ·
-  <a href="docs/demo/sang-tay.mp4"><b>Video demo (2 phút)</b></a>
+  <a href="docs/demo/sang-tay.mp4"><b>Video demo (3 phút)</b></a>
 </p>
 <p align="center">
   <a href="https://github.com/phuongthuyng/sang-tay/actions/workflows/ci.yml"><img src="https://github.com/phuongthuyng/sang-tay/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -11,7 +11,7 @@
 
 [![Người mua và người bán chat, trả giá theo thời gian thực](docs/demo/preview.gif)](docs/demo/sang-tay.mp4)
 
-> **English** – Sang Tay is a full-stack second-hand marketplace for Vietnam: listings, accent-insensitive search, real-time chat with price offers, escrow-style orders, a wallet ledger, disputes and an admin console. TypeScript monorepo with React 19, Express 5, PostgreSQL and Socket.IO. [Live site](https://sangtay.me) · [2-minute demo](docs/demo/sang-tay.mp4)
+> **English** – Sang Tay is a full-stack second-hand marketplace for Vietnam: listings, accent-insensitive search, real-time chat with price offers, escrow-style orders, a wallet ledger, disputes and an admin console. TypeScript monorepo with React 19, Express 5, PostgreSQL and Socket.IO. [Live site](https://sangtay.me) · [3-minute demo](docs/demo/sang-tay.mp4)
 
 **Tài khoản dùng thử:** `0909000001` / `sangtay123`. API chạy trên gói miễn phí nên lần mở đầu có thể mất khoảng một phút. Thanh toán trên bản demo là mô phỏng, không có tiền thật.
 
@@ -85,8 +85,8 @@ Mặc định dùng PGlite nên không cần cài database. Để dùng PostgreS
 
 | Lệnh | Việc |
 |---|---|
-| `pnpm test` | 92 test: nghiệp vụ, phân quyền, thanh toán, thao tác đồng thời |
+| `pnpm test` | 95 test: nghiệp vụ, phân quyền, thanh toán, thao tác đồng thời |
 | `pnpm typecheck` | Kiểm tra kiểu toàn bộ monorepo |
 | `pnpm build` | Build API và web |
 
-Ảnh sản phẩm mẫu lấy từ Wikimedia Commons và Unsplash, ghi nguồn trong [CREDITS.md](apps/api/seed-assets/CREDITS.md).
+Ảnh sản phẩm mẫu lấy từ Wikimedia Commons và Unsplash, ghi nguồn trong [CREDITS.txt](apps/api/seed-assets/CREDITS.txt).
