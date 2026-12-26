@@ -15,10 +15,11 @@ export const useHome = (pos?: { lat: number; lng: number } | null) =>
     placeholderData: (prev) => prev,
   });
 
-export const useSearch = (params: Record<string, string | undefined>) =>
+export const useSearch = (params: Record<string, string | undefined>, enabled = true) =>
   useQuery({
     queryKey: ['listings', params],
     queryFn: () => api<Paginated<ListingCard>>('/listings', { query: params }),
+    enabled,
     placeholderData: (prev) => prev,
   });
 

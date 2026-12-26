@@ -22,7 +22,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { recentListings } from '@/lib/local';
-import { useListing, useSimilar, useToggleFavorite, useToggleFollow } from '@/lib/queries';
+import { useListing, useSearch, useSimilar, useToggleFavorite, useToggleFollow } from '@/lib/queries';
 import { useTitle } from '@/lib/title';
 
 export const idFromSlug = (s?: string) => s?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)?.[0];
@@ -75,6 +75,8 @@ function Detail({ id }: { id?: string }) {
   const { data: l, isLoading, error, refetch } = useListing(id);
   useTitle(l && `${l.title} - ${formatPrice(l.price)}`);
   const similar = useSimilar(id);
+  const others = useSearch(l ? { sellerId: l.seller.id, pageSize: '6' } : {}, Boolean(l));
+  const fromSeller = (others.data?.items ?? []).filter((x) => x.id !== id).slice(0, 5);
   const { user } = useAuth();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -229,6 +231,15 @@ function Detail({ id }: { id?: string }) {
           )}
         </aside>
       </div>
+
+      {l && fromSeller.length > 0 && (
+        <section className="mt-10">
+          <SectionHeader title={isOwner ? 'Tin khác của bạn' : `Tin khác của ${l.seller.name}`} action={<Link to={`/nguoi-ban/${l.seller.id}`} className="flex items-center gap-1 text-label-m text-fg-brand">Xem hồ sơ <ChevronRight className="size-4" /></Link>} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {fromSeller.map((s) => <ProductCard key={s.id} listing={s} />)}
+          </div>
+        </section>
+      )}
 
       {(similar.data?.length ?? 0) > 0 && (
         <section className="mt-10">
