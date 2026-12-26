@@ -21,15 +21,15 @@ services:
         sync: false
       - key: PUBLIC_API_URL        # https://sangtay-api.onrender.com
         sync: false
-      - key: WEB_URL               # https://sangtay.vercel.app
+      - key: WEB_URL               # https://sangtay.me
         sync: false
-      - key: CORS_ORIGINS          # https://sangtay.vercel.app,https://*.vercel.app
+      - key: CORS_ORIGINS          # https://sangtay.me,https://www.sangtay.me
         sync: false
       - key: CLOUDINARY_URL        # cloudinary://<key>:<secret>@<cloud_name>
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      - key: MAIL_FROM             # Sang Tay <no-reply@ten-mien-cua-ban> (hoặc onboarding@resend.dev khi thử)
+      - key: MAIL_FROM             # Sang Tay <no-reply@sangtay.me>
         sync: false
       - key: SENTRY_DSN
         sync: false
